@@ -1,4 +1,5 @@
 import type { QuestFilterSortOptions } from "../../utils/questFilters";
+import { getQuestCategoryLabel } from "../../utils/questCategoryUtils.js";
 import styles from "./FilterSortBar.module.css";
 
 interface FilterSortBarProps {
@@ -33,7 +34,7 @@ export function FilterSortBar({
           <option value="all">All</option>
           {availableCategories.map((cat) => (
             <option key={cat} value={cat}>
-              {cat}
+              {getQuestCategoryLabel(cat)}
             </option>
           ))}
         </select>

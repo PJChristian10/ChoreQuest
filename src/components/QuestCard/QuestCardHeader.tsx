@@ -1,4 +1,5 @@
 import type { Quest } from "../../models/quest";
+import { getQuestCategoryLabel } from "../../utils/questCategoryUtils.js";
 import styles from "./QuestCardHeader.module.css";
 
 interface QuestCardHeaderProps {
@@ -17,7 +18,7 @@ export function QuestCardHeader({ quest }: QuestCardHeaderProps): React.JSX.Elem
       <div className={styles.meta}>
         <h3 className={styles.title}>{quest.title}</h3>
         <div className={styles.badges}>
-          <span className={styles.categoryBadge}>{quest.category}</span>
+          <span className={styles.categoryBadge}>{getQuestCategoryLabel(quest.category)}</span>
           <div
             role="img"
             aria-label={`Difficulty: ${quest.difficulty} out of ${totalStars}`}

@@ -9,6 +9,7 @@
 import type { Quest, QuestClaim } from "../../models/quest.js";
 import type { Player } from "../../models/player.js";
 import { getQuestArtByKey } from "../../utils/questArtUtils.js";
+import { getQuestCategoryLabel } from "../../utils/questCategoryUtils.js";
 import styles from "./QuestCard.module.css";
 
 // ---------------------------------------------------------------------------
@@ -36,16 +37,6 @@ interface QuestCardProps {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-const CATEGORY_LABELS: Record<string, string> = {
-  kitchen:  "Kitchen",
-  cleaning: "Cleaning",
-  pets:     "Pets",
-  school:   "School",
-  garden:   "Garden",
-  home:     "Home",
-  bonus:    "Bonus",
-};
 
 const RECURRENCE_LABELS: Record<string, string> = {
   daily:    "Daily",
@@ -112,7 +103,7 @@ export function QuestCard({
 
         {/* Category badge */}
         <span className={`${styles.categoryBadge} ${styles[`cat_${quest.category}`]}`}>
-          {CATEGORY_LABELS[quest.category]}
+          {getQuestCategoryLabel(quest.category)}
         </span>
 
         {/* Status overlay for non-available states */}

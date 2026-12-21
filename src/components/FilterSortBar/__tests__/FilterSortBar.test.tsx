@@ -17,6 +17,23 @@ const DEFAULT_OPTIONS: QuestFilterSortOptions = {
 };
 
 describe("FilterSortBar", () => {
+  it("shows capitalised labels for real (lowercase) category values, keeping the values", () => {
+    render(
+      <FilterSortBar
+        options={DEFAULT_OPTIONS}
+        onChange={vi.fn()}
+        availableCategories={["kitchen", "pets"]}
+      />
+    );
+    const select = screen.getByLabelText("Category") as HTMLSelectElement;
+    const opts = Array.from(select.options).map((o) => [o.value, o.textContent]);
+    expect(opts).toEqual([
+      ["all", "All"],
+      ["kitchen", "Kitchen"],
+      ["pets", "Pets"],
+    ]);
+  });
+
   it("renders a Category select accessible by label 'Category'", () => {
     render(
       <FilterSortBar
