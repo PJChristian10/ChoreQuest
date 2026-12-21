@@ -118,9 +118,9 @@ export function makeActiveSession(overrides: Partial<ParentSession> = {}): Paren
   };
 }
 
-export function makeExpiredSession(): ParentSession {
+export function makeExpiredSession(overrides: Partial<ParentSession> = {}): ParentSession {
   const longAgo = new Date(Date.now() - 20 * 60 * 1000); // 20 min ago
-  return { isActive: true, createdAt: longAgo, lastActivityAt: longAgo };
+  return { isActive: true, createdAt: longAgo, lastActivityAt: longAgo, ...overrides };
 }
 
 export function makeParentConfig(overrides: Partial<ParentConfig> = {}): ParentConfig {

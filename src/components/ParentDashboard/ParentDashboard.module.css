@@ -28,7 +28,7 @@
   background: var(--color-danger, #E84A4A);
   border: none;
   border-radius: 0.5rem;
-  color: #fff;
+  color: var(--color-white, #FFFFFF);
   font-family: var(--font-body, "Nunito", sans-serif);
   font-size: 1rem;
   font-weight: 700;
@@ -69,7 +69,7 @@
 
 .badge {
   background: var(--color-amber, #E8734A);
-  color: #fff;
+  color: var(--color-white, #FFFFFF);
   border-radius: 999px;
   padding: 0.1em 0.5em;
   font-size: 0.75rem;

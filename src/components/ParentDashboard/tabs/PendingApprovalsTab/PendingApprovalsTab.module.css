@@ -77,7 +77,7 @@
   background: var(--color-green, #7EC84A);
   border: none;
   border-radius: 0.5rem;
-  color: #fff;
+  color: var(--color-white, #FFFFFF);
   font-family: var(--font-body, "Nunito", sans-serif);
   font-size: 1rem;
   font-weight: 700;
@@ -92,7 +92,7 @@
   background: var(--color-danger, #E84A4A);
   border: none;
   border-radius: 0.5rem;
-  color: #fff;
+  color: var(--color-white, #FFFFFF);
   font-family: var(--font-body, "Nunito", sans-serif);
   font-size: 1rem;
   font-weight: 700;

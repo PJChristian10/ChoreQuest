@@ -11,7 +11,7 @@ export function PlayerSwitcher({
   players,
   activePlayerId,
   onSelect,
-}: PlayerSwitcherProps): JSX.Element {
+}: PlayerSwitcherProps): React.JSX.Element {
   return (
     <nav aria-label="Switch player" className={styles.nav}>
       <p className={styles.label}>Switch Player</p>

@@ -34,7 +34,7 @@ export function PlayerPinOverlay({
   onCancel,
   verifyPin,
   nowFn = Date.now,
-}: PlayerPinOverlayProps): JSX.Element {
+}: PlayerPinOverlayProps): React.JSX.Element {
   const [digits, setDigits] = useState<string[]>([]);
   const [status, setStatus] = useState<OverlayStatus>("idle");
   const [failedAttempts, setFailedAttempts] = useState(0);

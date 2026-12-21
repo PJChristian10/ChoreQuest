@@ -73,7 +73,7 @@ interface NodeTooltipProps {
   readonly onDismiss: () => void;
 }
 
-function NodeTooltip({ level, title, xp, onDismiss }: NodeTooltipProps): JSX.Element {
+function NodeTooltip({ level, title, xp, onDismiss }: NodeTooltipProps): React.JSX.Element {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -116,7 +116,7 @@ function LevelNode({
   tooltipOpen,
   onTap,
   onTooltipDismiss,
-}: LevelNodeProps): JSX.Element {
+}: LevelNodeProps): React.JSX.Element {
   return (
     <div className={styles.nodeWrapper}>
       {/* XP threshold above node */}
@@ -185,7 +185,7 @@ function LevelNode({
 // LevelPath
 // ---------------------------------------------------------------------------
 
-export function LevelPath({ players }: LevelPathProps): JSX.Element {
+export function LevelPath({ players }: LevelPathProps): React.JSX.Element {
   const [openTooltip, setOpenTooltip] = useState<number | null>(null);
 
   const handleTap = (level: number) => {

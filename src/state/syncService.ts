@@ -34,13 +34,26 @@ import {
 // ---------------------------------------------------------------------------
 
 /**
- * Fetches all family data from Supabase in parallel and assembles a GameState.
- * Returns null if the family has no data yet (first run) or if Supabase is
- * unreachable — callers treat null as "stay on localStorage".
+ * Result of a load attempt. `state` is null both when the family genuinely
+ * has no data yet (first run) and when the fetch failed — `hadError`
+ * distinguishes the two so callers can react differently (e.g. a caller
+ * using a locally-overridden family_id can clear that override when a real
+ * fetch error suggests access was revoked, but must NOT clear it just
+ * because a brand-new family is legitimately empty).
  */
-export async function loadFromSupabase(familyId: string): Promise<GameState | null> {
+export interface LoadFromSupabaseResult {
+  readonly state: GameState | null;
+  readonly hadError: boolean;
+}
+
+/**
+ * Fetches all family data from Supabase in parallel and assembles a GameState.
+ * `state` is null if the family has no data yet (first run) or if Supabase is
+ * unreachable — callers treat a null `state` as "stay on localStorage".
+ */
+export async function loadFromSupabase(familyId: string): Promise<LoadFromSupabaseResult> {
   const client = getSupabaseClient();
-  if (!client) return null;
+  if (!client) return { state: null, hadError: false };
 
   try {
     const [
@@ -64,7 +77,7 @@ export async function loadFromSupabase(familyId: string): Promise<GameState | nu
         players: e1, quests: e2, claims: e3,
         rewards: e4, redemptions: e5, parentConfig: e6,
       });
-      return null;
+      return { state: null, hadError: true };
     }
 
     // If there are no rows at all, treat as first-run (no migration needed)
@@ -72,20 +85,23 @@ export async function loadFromSupabase(familyId: string): Promise<GameState | nu
       (playerRows ?? []).length === 0 &&
       (questRows ?? []).length === 0 &&
       configRow === null;
-    if (isEmpty) return null;
+    if (isEmpty) return { state: null, hadError: false };
 
     return {
-      players:      (playerRows as PlayerRow[] ?? []).map(rowToPlayer),
-      quests:       (questRows as QuestRow[] ?? []).map(rowToQuest),
-      claims:       (claimRows as QuestClaimRow[] ?? []).map(rowToClaim),
-      rewards:      (rewardRows as RewardRow[] ?? []).map(rowToReward),
-      redemptions:  (redemptionRows as RewardRedemptionRow[] ?? []).map(rowToRedemption),
-      parentConfig: configRow ? rowToParentConfig(configRow as ParentConfigRow) : null,
-      parentSession: null,
+      state: {
+        players:      (playerRows as PlayerRow[] ?? []).map(rowToPlayer),
+        quests:       (questRows as QuestRow[] ?? []).map(rowToQuest),
+        claims:       (claimRows as QuestClaimRow[] ?? []).map(rowToClaim),
+        rewards:      (rewardRows as RewardRow[] ?? []).map(rowToReward),
+        redemptions:  (redemptionRows as RewardRedemptionRow[] ?? []).map(rowToRedemption),
+        parentConfig: configRow ? rowToParentConfig(configRow as ParentConfigRow) : null,
+        parentSession: null,
+      },
+      hadError: false,
     };
   } catch (err) {
     console.error("[ChoreQuest:loadFromSupabase] Unexpected exception:", err);
-    return null;
+    return { state: null, hadError: true };
   }
 }
 
@@ -94,11 +110,27 @@ export async function loadFromSupabase(familyId: string): Promise<GameState | nu
 // ---------------------------------------------------------------------------
 
 /**
+ * Supabase write results (insert/upsert/delete) never throw for RLS or
+ * permission failures — they resolve with `{ error }`. Logging is the only
+ * way those failures become visible; without this, a denied write looks
+ * identical to a successful one.
+ */
+function logIfError(actionType: GameAction["type"], op: string, result: { error: { message: string } | null }): void {
+  if (result.error) {
+    console.error(`[ChoreQuest:syncAction] "${actionType}" ${op} failed:`, result.error.message);
+  }
+}
+
+/**
  * Writes only the rows touched by `action` to Supabase.
  * `nextState` is the state AFTER the action has been applied by the reducer —
  * it is the source of truth for what to persist.
  *
- * Errors are silently swallowed; localStorage is the offline fallback.
+ * A thrown/rejected write (network failure, client misconfiguration) is
+ * caught below and logged; a *resolved* write with `{ error }` (RLS denial,
+ * constraint violation) is logged by `logIfError` at each call site.
+ * Either way, sync failure is non-fatal — localStorage is the offline
+ * fallback and the next successful sync reconciles state.
  */
 export async function syncAction(
   action: GameAction,
@@ -112,30 +144,30 @@ export async function syncAction(
     switch (action.type) {
       // ── Player mutations ──────────────────────────────────────────────────
       case "ADD_PLAYER": {
-        await client.from("players").insert(playerToRow(action.player, familyId));
+        logIfError(action.type, "players insert", await client.from("players").insert(playerToRow(action.player, familyId)));
         break;
       }
       case "UPDATE_PLAYER": {
         const p = nextState.players.find((x) => x.id === action.player.id);
-        if (p) await client.from("players").upsert(playerToRow(p, familyId));
+        if (p) logIfError(action.type, "players upsert", await client.from("players").upsert(playerToRow(p, familyId)));
         break;
       }
       case "DELETE_PLAYER": {
-        await client.from("players").delete().eq("id", action.playerId);
+        logIfError(action.type, "players delete", await client.from("players").delete().eq("id", action.playerId));
         break;
       }
 
       // ── Quest mutations ───────────────────────────────────────────────────
       case "ADD_QUEST": {
-        await client.from("quests").insert(questToRow(action.quest, familyId));
+        logIfError(action.type, "quests insert", await client.from("quests").insert(questToRow(action.quest, familyId)));
         break;
       }
       case "UPDATE_QUEST": {
-        await client.from("quests").upsert(questToRow(action.quest, familyId));
+        logIfError(action.type, "quests upsert", await client.from("quests").upsert(questToRow(action.quest, familyId)));
         break;
       }
       case "DELETE_QUEST": {
-        await client.from("quests").delete().eq("id", action.questId);
+        logIfError(action.type, "quests delete", await client.from("quests").delete().eq("id", action.questId));
         break;
       }
 
@@ -144,55 +176,55 @@ export async function syncAction(
         // New claim is appended to the end of claims array
         const newClaim = nextState.claims[nextState.claims.length - 1];
         if (newClaim) {
-          await client.from("quest_claims").insert(claimToRow(newClaim, familyId));
+          logIfError(action.type, "quest_claims insert", await client.from("quest_claims").insert(claimToRow(newClaim, familyId)));
         }
         // Quest isActive may have changed (one-time quests deactivate on claim)
         const quest = nextState.quests.find((q) => q.id === action.questId);
-        if (quest) await client.from("quests").upsert(questToRow(quest, familyId));
+        if (quest) logIfError(action.type, "quests upsert", await client.from("quests").upsert(questToRow(quest, familyId)));
         break;
       }
       case "APPROVE_QUEST": {
         const claim = nextState.claims.find((c) => c.id === action.claimId);
         if (!claim) break;
-        await client.from("quest_claims").upsert(claimToRow(claim, familyId));
+        logIfError(action.type, "quest_claims upsert", await client.from("quest_claims").upsert(claimToRow(claim, familyId)));
         // Player XP/coins/streak updated
         const player = nextState.players.find((p) => p.id === claim.playerId);
-        if (player) await client.from("players").upsert(playerToRow(player, familyId));
+        if (player) logIfError(action.type, "players upsert", await client.from("players").upsert(playerToRow(player, familyId)));
         // Quest may have become inactive (one-time)
         const quest = nextState.quests.find((q) => q.id === claim.questId);
-        if (quest) await client.from("quests").upsert(questToRow(quest, familyId));
+        if (quest) logIfError(action.type, "quests upsert", await client.from("quests").upsert(questToRow(quest, familyId)));
         break;
       }
       case "DENY_QUEST": {
         const claim = nextState.claims.find((c) => c.id === action.claimId);
-        if (claim) await client.from("quest_claims").upsert(claimToRow(claim, familyId));
+        if (claim) logIfError(action.type, "quest_claims upsert", await client.from("quest_claims").upsert(claimToRow(claim, familyId)));
         break;
       }
 
       // ── Reward mutations ──────────────────────────────────────────────────
       case "ADD_QUESTS_BATCH": {
         if (action.payload.quests.length > 0) {
-          await client.from("quests").insert(
+          logIfError(action.type, "quests insert", await client.from("quests").insert(
             action.payload.quests.map((q) => questToRow(q, familyId))
-          );
+          ));
         }
         break;
       }
       case "ADD_REWARDS_BATCH": {
         if (action.payload.rewards.length > 0) {
-          await client.from("rewards").insert(
+          logIfError(action.type, "rewards insert", await client.from("rewards").insert(
             action.payload.rewards.map((r) => rewardToRow(r, familyId))
-          );
+          ));
         }
         break;
       }
 
       case "ADD_REWARD": {
-        await client.from("rewards").insert(rewardToRow(action.reward, familyId));
+        logIfError(action.type, "rewards insert", await client.from("rewards").insert(rewardToRow(action.reward, familyId)));
         break;
       }
       case "DELETE_REWARD": {
-        await client.from("rewards").delete().eq("id", action.rewardId);
+        logIfError(action.type, "rewards delete", await client.from("rewards").delete().eq("id", action.rewardId));
         break;
       }
 
@@ -200,24 +232,24 @@ export async function syncAction(
       case "REDEEM_REWARD": {
         const newRedemption = nextState.redemptions[nextState.redemptions.length - 1];
         if (newRedemption) {
-          await client.from("reward_redemptions").insert(
+          logIfError(action.type, "reward_redemptions insert", await client.from("reward_redemptions").insert(
             redemptionToRow(newRedemption, familyId)
-          );
+          ));
         }
         // Player coins deducted
         const player = nextState.players.find((p) => p.id === action.playerId);
-        if (player) await client.from("players").upsert(playerToRow(player, familyId));
+        if (player) logIfError(action.type, "players upsert", await client.from("players").upsert(playerToRow(player, familyId)));
         // Reward stock may have decreased
         const reward = nextState.rewards.find((r) => r.id === action.rewardId);
-        if (reward) await client.from("rewards").upsert(rewardToRow(reward, familyId));
+        if (reward) logIfError(action.type, "rewards upsert", await client.from("rewards").upsert(rewardToRow(reward, familyId)));
         break;
       }
       case "FULFILL_REDEMPTION": {
         const redemption = nextState.redemptions.find((r) => r.id === action.redemptionId);
         if (redemption) {
-          await client.from("reward_redemptions").upsert(
+          logIfError(action.type, "reward_redemptions upsert", await client.from("reward_redemptions").upsert(
             redemptionToRow(redemption, familyId)
-          );
+          ));
         }
         break;
       }
@@ -225,18 +257,25 @@ export async function syncAction(
       // ── Weekly reset ──────────────────────────────────────────────────────
       case "RESET_WEEKLY": {
         if (nextState.players.length > 0) {
-          await client
+          logIfError(action.type, "players upsert", await client
             .from("players")
-            .upsert(nextState.players.map((p) => playerToRow(p, familyId)));
+            .upsert(nextState.players.map((p) => playerToRow(p, familyId))));
         }
         break;
       }
 
       // ── Parent config ─────────────────────────────────────────────────────
       case "SET_PARENT_CONFIG": {
-        await client.from("parent_config").upsert(
+        logIfError(action.type, "parent_config upsert", await client.from("parent_config").upsert(
           parentConfigToRow(action.config, familyId)
-        );
+        ));
+        break;
+      }
+      case "RECORD_PIN_ATTEMPT": {
+        const config = nextState.parentConfig;
+        if (config) logIfError(action.type, "parent_config upsert", await client.from("parent_config").upsert(
+          parentConfigToRow(config, familyId)
+        ));
         break;
       }
 
@@ -248,7 +287,8 @@ export async function syncAction(
         break;
     }
   } catch (err) {
-    // Sync failure is non-fatal; localStorage holds state until reconnect
+    // Thrown/rejected write (network failure, client misconfiguration) —
+    // resolved writes with `{ error }` are handled by logIfError above.
     console.error(`[ChoreQuest:syncAction] Failed to sync action "${action.type}":`, err);
   }
 }

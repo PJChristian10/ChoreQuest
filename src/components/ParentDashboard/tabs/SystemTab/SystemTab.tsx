@@ -1,12 +1,17 @@
 import { useState, useRef } from "react";
-import { useGameState } from "../../../../state/GameContext.js";
-import { saveState } from "../../../../state/localStorage.js";
+import { useGameState, useAuthStatus } from "../../../../state/GameContext.js";
+import { linkEmailToAnonymous } from "../../../../services/authEmailService.js";
+import { saveState, loadFamilyId, clearAll } from "../../../../state/localStorage.js";
 import { getSupabaseClient } from "../../../../lib/supabaseClient.js";
+import { generateSyncCode } from "../../../../services/syncCodeService.js";
 import type { GameState } from "../../../../state/types.js";
 import styles from "./SystemTab.module.css";
 
-export function SystemTab(): JSX.Element {
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function SystemTab(): React.JSX.Element {
   const state = useGameState();
+  const authStatus = useAuthStatus();
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
@@ -16,36 +21,37 @@ export function SystemTab(): JSX.Element {
   // ── Sync code (cross-device) ───────────────────────────────────────────────
   const [syncCode, setSyncCode] = useState<string | null>(null);
   const [syncCodeCopied, setSyncCodeCopied] = useState(false);
+  const [syncCodeError, setSyncCodeError] = useState<"no_supabase" | "no_auth" | "failed" | null>(null);
 
   const handleShowSyncCode = async () => {
+    setSyncCodeError(null);
+
     const client = getSupabaseClient();
     if (!client) {
-      setSyncCode("SUPABASE_NOT_CONFIGURED");
+      setSyncCodeError("no_supabase");
       return;
     }
 
-    // Prefer an existing session; if none, create an anonymous one.
     let { data: { session } } = await client.auth.getSession();
     if (!session) {
       const { data, error } = await client.auth.signInAnonymously();
       if (error || !data.session) {
-        setSyncCode("NO_AUTH");
+        setSyncCodeError("no_auth");
         return;
       }
       session = data.session;
     }
 
-    // Store the session tokens server-side and get back a short 10-char code.
-    const { data, error } = await client.rpc("create_sync_code", {
-      p_access_token: session.access_token,
-      p_refresh_token: session.refresh_token,
-    });
-    if (error || !data) {
-      setSyncCode("RPC_FAILED");
-      return;
+    const overrideId = loadFamilyId();
+    const familyId = overrideId ?? session.user.id;
+
+    try {
+      const code = await generateSyncCode(familyId);
+      setSyncCode(code);
+      setSyncCodeCopied(false);
+    } catch {
+      setSyncCodeError("failed");
     }
-    setSyncCode(data as string);
-    setSyncCodeCopied(false);
   };
 
   const handleCopySyncCode = () => {
@@ -54,6 +60,27 @@ export function SystemTab(): JSX.Element {
       setSyncCodeCopied(true);
       setTimeout(() => setSyncCodeCopied(false), 2000);
     });
+  };
+
+  // ── Link family email (anonymous → email migration) ──────────────────────
+  const [linkEmail, setLinkEmail] = useState("");
+  type LinkStatus = "idle" | "sending" | "sent" | "error";
+  const [linkStatus, setLinkStatus] = useState<LinkStatus>("idle");
+  const [linkError, setLinkError] = useState<string | null>(null);
+
+  const handleLinkEmail = async () => {
+    if (!EMAIL_RE.test(linkEmail.trim())) return;
+    setLinkStatus("sending");
+    setLinkError(null);
+    try {
+      await linkEmailToAnonymous(linkEmail.trim());
+      setLinkStatus("sent");
+    } catch (err) {
+      setLinkStatus("error");
+      setLinkError(
+        err instanceof Error ? err.message : "Failed to send confirmation email. Please try again."
+      );
+    }
   };
 
   // ── Export ────────────────────────────────────────────────────────────────
@@ -121,7 +148,7 @@ export function SystemTab(): JSX.Element {
   };
 
   const handleConfirmReset = () => {
-    localStorage.clear();
+    clearAll();
     window.location.reload();
   };
 
@@ -187,9 +214,9 @@ export function SystemTab(): JSX.Element {
           then enter it on the new device: Setup Wizard → Join existing family.
         </p>
         <p className={styles.syncWarning}>
-          Each code is 10 characters, valid for 10 minutes, and single-use.
-          Treat it like a password — anyone with the code gets full family
-          access.
+          Each code is 6 characters, valid for 24 hours, and single-use.
+          Anyone with the code can access your family's data — only share it
+          with trusted devices.
         </p>
         <button
           aria-label="Generate sync code"
@@ -199,42 +226,91 @@ export function SystemTab(): JSX.Element {
           Generate Sync Code
         </button>
 
-        {syncCode !== null &&
-          syncCode !== "SUPABASE_NOT_CONFIGURED" &&
-          syncCode !== "NO_AUTH" &&
-          syncCode !== "RPC_FAILED" && (
+        {syncCode !== null && syncCodeError === null && (
           <div className={styles.syncCodeBox}>
             <p className={styles.syncCodeLabel}>Your sync code:</p>
             <code className={styles.syncCodeText}>{syncCode}</code>
+            <p className={styles.syncCodeExpiry}>Expires in 24 hours · single-use</p>
             <button
               aria-label="Copy sync code"
               className={styles.syncCopyButton}
               onClick={handleCopySyncCode}
             >
-              {syncCodeCopied ? "✅ Copied!" : "Copy"}
+              {syncCodeCopied ? "✅ Copied!" : "Copy Code"}
             </button>
           </div>
         )}
-        {syncCode === "SUPABASE_NOT_CONFIGURED" && (
+        {syncCodeError === "no_supabase" && (
           <p role="alert" className={styles.syncError}>
             Supabase is not configured. Add VITE_SUPABASE_URL and
             VITE_SUPABASE_ANON_KEY to your .env.local file to enable sync.
           </p>
         )}
-        {syncCode === "NO_AUTH" && (
+        {syncCodeError === "no_auth" && (
           <p role="alert" className={styles.syncError}>
             Could not sign in. Make sure Anonymous sign-ins are enabled in your
             Supabase project: Authentication → Providers → Anonymous.
           </p>
         )}
-        {syncCode === "RPC_FAILED" && (
+        {syncCodeError === "failed" && (
           <p role="alert" className={styles.syncError}>
-            Sync code table not found. Run the SQL setup script in your Supabase
-            SQL editor (create sync_codes table + create_sync_code /
-            redeem_sync_code functions).
+            Failed to generate sync code. Make sure the sync_codes table exists
+            — run the SQL migration in your Supabase SQL editor.
           </p>
         )}
       </div>
+
+      {/* ── Link Family Email ── */}
+      {(authStatus === "authenticated" || authStatus === "anonymous") && (
+        <div className={styles.emailZone}>
+          <h3 className={styles.emailHeading}>✉️ Family Email</h3>
+          {authStatus === "authenticated" ? (
+            <p className={styles.emailDesc}>
+              Your family account is linked to an email address. You can recover
+              access from any device by signing in with that email.
+            </p>
+          ) : (
+            <>
+              <p className={styles.emailDesc}>
+                Link your family email to recover access from any device — no sync
+                code needed if you ever get a new tablet or clear the browser.
+              </p>
+              {linkStatus !== "sent" ? (
+                <div className={styles.emailRow}>
+                  <input
+                    type="email"
+                    placeholder="family@example.com"
+                    value={linkEmail}
+                    onChange={(e) => {
+                      setLinkEmail(e.target.value);
+                      if (linkError) setLinkError(null);
+                    }}
+                    disabled={linkStatus === "sending"}
+                    className={styles.emailInput}
+                    aria-label="Family email address to link"
+                  />
+                  <button
+                    aria-label="Link email"
+                    className={styles.emailButton}
+                    onClick={() => { void handleLinkEmail(); }}
+                    disabled={!EMAIL_RE.test(linkEmail.trim()) || linkStatus === "sending"}
+                  >
+                    {linkStatus === "sending" ? "Sending…" : "Link Email"}
+                  </button>
+                </div>
+              ) : (
+                <p className={styles.emailSuccess}>
+                  📧 Check your email for a confirmation link. Once clicked, your
+                  family account will be permanently linked to that address.
+                </p>
+              )}
+              {linkError !== null && (
+                <p role="alert" className={styles.emailError}>{linkError}</p>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       <div className={styles.dangerZone}>
         <h3 className={styles.dangerHeading}>⚠️ Danger Zone</h3>

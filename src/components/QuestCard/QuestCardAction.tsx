@@ -10,7 +10,7 @@ interface QuestCardActionProps {
 export function QuestCardAction({
   quest,
   onClaim,
-}: QuestCardActionProps): JSX.Element {
+}: QuestCardActionProps): React.JSX.Element {
   const { status, isActive } = quest;
 
   if (status === "awaiting_approval") {

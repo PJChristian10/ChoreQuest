@@ -14,7 +14,7 @@ interface AddPlayerFormProps {
 
 const PIN_LENGTH = 4;
 
-export function AddPlayerForm({ onAdd, onCancel }: AddPlayerFormProps): JSX.Element {
+export function AddPlayerForm({ onAdd, onCancel }: AddPlayerFormProps): React.JSX.Element {
   const [name, setName] = useState("");
   const [selectedAvatar, setSelectedAvatar] = useState<AvatarKey | null>(null);
   const [playerPinDigits, setPlayerPinDigits] = useState<string[]>([]);

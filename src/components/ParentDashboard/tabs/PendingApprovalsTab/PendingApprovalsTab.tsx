@@ -8,7 +8,7 @@ interface PendingApprovalsTabProps {
   onSessionExpired: () => void;
 }
 
-export function PendingApprovalsTab({ onSessionExpired }: PendingApprovalsTabProps): JSX.Element {
+export function PendingApprovalsTab({ onSessionExpired }: PendingApprovalsTabProps): React.JSX.Element {
   const state = useGameState();
   const dispatch = useGameDispatch();
 
@@ -89,6 +89,7 @@ export function PendingApprovalsTab({ onSessionExpired }: PendingApprovalsTabPro
                   guardedDispatch({
                     type: "DENY_QUEST",
                     claimId: claim.id,
+                    now: new Date(),
                   })
                 }
               >

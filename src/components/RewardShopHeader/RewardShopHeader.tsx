@@ -7,7 +7,7 @@ interface RewardShopHeaderProps {
   onBack: () => void;
 }
 
-export function RewardShopHeader({ player, onBack }: RewardShopHeaderProps): JSX.Element {
+export function RewardShopHeader({ player, onBack }: RewardShopHeaderProps): React.JSX.Element {
   const avatarEmoji = getAvatarEmoji(player.avatar ?? "");
 
   return (

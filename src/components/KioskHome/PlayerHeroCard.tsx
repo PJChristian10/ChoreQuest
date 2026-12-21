@@ -8,7 +8,7 @@ interface PlayerHeroCardProps {
   readonly onClick: () => void;
 }
 
-export function PlayerHeroCard({ player, onClick }: PlayerHeroCardProps): JSX.Element {
+export function PlayerHeroCard({ player, onClick }: PlayerHeroCardProps): React.JSX.Element {
   const avatarEmoji = getAvatarEmoji(player.avatar ?? "");
   const levelTitle = getLevelTitle(player.level);
   const progress = getXpProgress(player);

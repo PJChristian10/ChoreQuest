@@ -16,7 +16,7 @@ interface ParentDashboardProps {
   onExit: () => void;
 }
 
-export function ParentDashboard({ onExit }: ParentDashboardProps): JSX.Element {
+export function ParentDashboard({ onExit }: ParentDashboardProps): React.JSX.Element {
   const state = useGameState();
   const [activeTab, setActiveTab] = useState<TabId>("approvals");
 

@@ -24,7 +24,7 @@ export function RedeemConfirmModal({
   onConfirm,
   onCancel,
   verifyPin,
-}: RedeemConfirmModalProps): JSX.Element {
+}: RedeemConfirmModalProps): React.JSX.Element {
   const [digits, setDigits] = useState<string[]>([]);
   const [pinStatus, setPinStatus] = useState<PinStatus>("idle");
   const statusRef = useRef<PinStatus>("idle");

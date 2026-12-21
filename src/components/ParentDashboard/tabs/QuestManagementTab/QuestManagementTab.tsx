@@ -44,7 +44,7 @@ const defaultFormState: QuestFormState = {
   category: "kitchen",
 };
 
-export function QuestManagementTab({ onSessionExpired }: QuestManagementTabProps): JSX.Element {
+export function QuestManagementTab({ onSessionExpired }: QuestManagementTabProps): React.JSX.Element {
   const state = useGameState();
   const dispatch = useGameDispatch();
   const [showForm, setShowForm] = useState(false);

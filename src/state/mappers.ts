@@ -313,12 +313,14 @@ export interface ParentConfigRow {
   family_id: string;
   hashed_pin: string;
   failed_attempts: number;
+  locked_until: string | null;
 }
 
 export function rowToParentConfig(row: ParentConfigRow): ParentConfig {
   return {
     hashedPin: row.hashed_pin,
     failedAttempts: row.failed_attempts,
+    lockedUntil: row.locked_until ? toDate(row.locked_until) : undefined,
   };
 }
 
@@ -330,5 +332,8 @@ export function parentConfigToRow(
     family_id: familyId,
     hashed_pin: config.hashedPin,
     failed_attempts: config.failedAttempts,
+    locked_until: config.lockedUntil instanceof Date
+      ? config.lockedUntil.toISOString()
+      : null,
   };
 }

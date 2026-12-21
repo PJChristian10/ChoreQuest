@@ -11,7 +11,7 @@ export function FilterSortBar({
   options,
   onChange,
   availableCategories,
-}: FilterSortBarProps): JSX.Element {
+}: FilterSortBarProps): React.JSX.Element {
   const categoryId = "filter-category";
   const recurrenceId = "filter-recurrence";
   const difficultyId = "filter-difficulty";

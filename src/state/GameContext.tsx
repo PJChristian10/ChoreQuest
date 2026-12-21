@@ -11,7 +11,7 @@ import {
 } from "react";
 import type { GameState, GameAction } from "./types.js";
 import { gameReducer } from "./reducer.js";
-import { saveState, loadState } from "./localStorage.js";
+import { saveState, loadState, loadFamilyId, clearFamilyId } from "./localStorage.js";
 import { SEED_STATE } from "./seed.js";
 import {
   loadFromSupabase,
@@ -22,12 +22,27 @@ import {
 import { getSupabaseClient } from "../lib/supabaseClient.js";
 
 // ---------------------------------------------------------------------------
-// Contexts
+// Contexts + Auth status
 // ---------------------------------------------------------------------------
+
+/**
+ * Reflects the state of the Supabase session after the auth init effect runs.
+ *
+ * - "loading"         — init effect has not yet completed
+ * - "authenticated"   — email-verified user session active
+ * - "anonymous"       — legacy anonymous session active (backward compat)
+ * - "unauthenticated" — no session; AuthGate should be shown if no local data
+ */
+export type AuthStatus =
+  | "loading"
+  | "authenticated"
+  | "anonymous"
+  | "unauthenticated";
 
 const GameStateContext = createContext<GameState | null>(null);
 const GameDispatchContext = createContext<Dispatch<GameAction> | null>(null);
 const SaveStatusContext = createContext<boolean>(false);
+const AuthStatusContext = createContext<AuthStatus>("loading");
 
 // ---------------------------------------------------------------------------
 // GameProvider
@@ -52,6 +67,7 @@ export function GameProvider({ children, initialState, skipSync: skipSyncProp = 
 
   const [state, baseDispatch] = useReducer(gameReducer, startingState);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [authStatus, setAuthStatus] = useState<AuthStatus>("loading");
 
   // familyId drives the realtime subscription effect; set once after auth.
   const [familyId, setFamilyId] = useState<string | null>(null);
@@ -91,55 +107,90 @@ export function GameProvider({ children, initialState, skipSync: skipSyncProp = 
     setSaveFailed(!ok);
   }, [state, skipSync]);
 
-  // ── Supabase auth init + initial state load ──────────────────────────────
+  // ── Supabase auth subscription + initial state load ─────────────────────
+  // onAuthStateChange fires on mount (INITIAL_SESSION) and whenever the
+  // session changes — including after OTP verification (SIGNED_IN). This
+  // lets the SetupWizard flow directly into the app without a page reload.
   useEffect(() => {
-    if (skipSync) return;
+    if (skipSync) {
+      setAuthStatus("authenticated"); // test mode — treat as authenticated
+      return;
+    }
     const client = getSupabaseClient();
-    if (!client) return; // No env vars — run purely on localStorage
+    if (!client) {
+      setAuthStatus("unauthenticated"); // offline mode — no Supabase
+      return;
+    }
 
-    void (async () => {
-      try {
-        // Restore existing session or create a new anonymous one.
-        const { data: { session } } = await client.auth.getSession();
-        let uid: string;
-
-        if (session?.user) {
-          uid = session.user.id;
-        } else {
-          const { data, error } = await client.auth.signInAnonymously();
-          if (error || !data.user) return;
-          uid = data.user.id;
+    const { data: { subscription } } = client.auth.onAuthStateChange(
+      (event, session) => {
+        // Session ended or no session on initial load.
+        if (!session?.user || event === "SIGNED_OUT") {
+          setAuthStatus("unauthenticated");
+          setFamilyId(null);
+          familyIdRef.current = null;
+          return;
         }
 
-        // Surface the familyId to the realtime subscription effect.
-        setFamilyId(uid);
-        familyIdRef.current = uid;
+        // Token refresh keeps the same session — no data reload needed.
+        if (event === "TOKEN_REFRESHED") return;
 
-        // Try to load canonical state from Supabase.
-        const remoteState = await loadFromSupabase(uid);
+        // INITIAL_SESSION (with user) or SIGNED_IN (OTP verified / new login).
+        void (async () => {
+          try {
+            const sessionUser = session.user;
+            const isAnon =
+              (sessionUser as unknown as { is_anonymous?: boolean }).is_anonymous ??
+              false;
+            setAuthStatus(isAnon ? "anonymous" : "authenticated");
+            const uid = sessionUser.id;
 
-        if (remoteState !== null) {
-          // Supabase has data — it is the source of truth.
-          isRemoteRef.current = true;
-          baseDispatch({ type: "LOAD_STATE", payload: remoteState });
-          isRemoteRef.current = false;
-          saveState(remoteState); // keep localStorage in sync
-        } else {
-          // No Supabase data yet. If localStorage has data, migrate it up.
-          const local = stateRef.current;
-          const hasData =
-            local.players.length > 0 ||
-            local.quests.length > 0 ||
-            local.parentConfig !== null;
-          if (hasData) {
-            await pushMigration(local, uid);
+            // If a family_id override is stored (device 2 joined via sync code),
+            // use that instead of auth.uid() so all queries target the right family.
+            const overrideId = loadFamilyId();
+            const effectiveFamilyId = overrideId ?? uid;
+
+            // Surface the familyId to the realtime subscription effect.
+            setFamilyId(effectiveFamilyId);
+            familyIdRef.current = effectiveFamilyId;
+
+            // Try to load canonical state from Supabase.
+            const { state: remoteState, hadError } = await loadFromSupabase(effectiveFamilyId);
+
+            if (remoteState !== null) {
+              // Supabase has data — it is the source of truth.
+              isRemoteRef.current = true;
+              baseDispatch({ type: "LOAD_STATE", payload: remoteState });
+              isRemoteRef.current = false;
+              saveState(remoteState); // keep localStorage in sync
+            } else if (hadError && overrideId) {
+              // A real fetch error (not "family is legitimately empty") on a
+              // device using a joined-family override suggests membership was
+              // revoked or the code was bad. Clear it so the device falls back
+              // to its own family instead of looping on an empty app.
+              clearFamilyId();
+            } else {
+              // No Supabase data yet. If localStorage has data, migrate it up.
+              // Skip migration on device 2 (override set) — data lives in the
+              // original family's rows and loads via loadFromSupabase above.
+              const local = stateRef.current;
+              const hasData =
+                local.players.length > 0 ||
+                local.quests.length > 0 ||
+                local.parentConfig !== null;
+              if (hasData && !overrideId) {
+                await pushMigration(local, effectiveFamilyId);
+              }
+            }
+          } catch (err) {
+            // Supabase unreachable — the app continues on localStorage alone.
+            console.error("[ChoreQuest:GameContext] Supabase init/migration failed:", err);
           }
-        }
-      } catch (err) {
-        // Supabase unreachable — the app continues on localStorage alone.
-        console.error("[ChoreQuest:GameContext] Supabase init/migration failed:", err);
+        })();
       }
-    })();
+    );
+
+    return () => subscription.unsubscribe();
   }, [skipSync]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Realtime subscription ────────────────────────────────────────────────
@@ -148,7 +199,7 @@ export function GameProvider({ children, initialState, skipSync: skipSyncProp = 
 
     const channel = subscribeToFamily(familyId, () => {
       void loadFromSupabase(familyId)
-        .then((remoteState) => {
+        .then(({ state: remoteState }) => {
           if (!remoteState) return;
           isRemoteRef.current = true;
           baseDispatch({ type: "LOAD_STATE", payload: remoteState });
@@ -163,13 +214,15 @@ export function GameProvider({ children, initialState, skipSync: skipSyncProp = 
   }, [familyId, skipSync]);
 
   return (
-    <GameStateContext.Provider value={state}>
-      <GameDispatchContext.Provider value={dispatch}>
-        <SaveStatusContext.Provider value={saveFailed}>
-          {children}
-        </SaveStatusContext.Provider>
-      </GameDispatchContext.Provider>
-    </GameStateContext.Provider>
+    <AuthStatusContext.Provider value={authStatus}>
+      <GameStateContext.Provider value={state}>
+        <GameDispatchContext.Provider value={dispatch}>
+          <SaveStatusContext.Provider value={saveFailed}>
+            {children}
+          </SaveStatusContext.Provider>
+        </GameDispatchContext.Provider>
+      </GameStateContext.Provider>
+    </AuthStatusContext.Provider>
   );
 }
 
@@ -202,4 +255,9 @@ export function useGameDispatch(): Dispatch<GameAction> {
 /** Returns true when the most recent localStorage write failed (e.g. storage full). */
 export function useSaveFailed(): boolean {
   return useContext(SaveStatusContext);
+}
+
+/** Returns the current Supabase auth status. */
+export function useAuthStatus(): AuthStatus {
+  return useContext(AuthStatusContext);
 }

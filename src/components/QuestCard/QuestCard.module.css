@@ -75,13 +75,13 @@
 }
 
 /* Category badge color variants */
-.cat_kitchen  { background: rgba(61, 44, 20, 0.9); color: #c4843a; }
-.cat_cleaning { background: rgba(16, 30, 60, 0.9); color: #6fa8dc; }
-.cat_pets     { background: rgba(20, 44, 20, 0.9); color: #7ec84a; }
-.cat_school   { background: rgba(40, 20, 80, 0.9); color: #b39ddb; }
-.cat_garden   { background: rgba(20, 52, 20, 0.9); color: #66bb6a; }
-.cat_home     { background: rgba(26, 24, 40, 0.9); color: #8A9BB5; }
-.cat_bonus    { background: rgba(50, 36, 0, 0.9);  color: #F0C040; }
+.cat_kitchen  { background: rgba(61, 44, 20, 0.9); color: var(--color-cat-kitchen); }
+.cat_cleaning { background: rgba(16, 30, 60, 0.9); color: var(--color-cat-cleaning); }
+.cat_pets     { background: rgba(20, 44, 20, 0.9); color: var(--color-cat-pets); }
+.cat_school   { background: rgba(40, 20, 80, 0.9); color: var(--color-cat-school); }
+.cat_garden   { background: rgba(20, 52, 20, 0.9); color: var(--color-cat-garden); }
+.cat_home     { background: rgba(26, 24, 40, 0.9); color: var(--color-muted); }
+.cat_bonus    { background: rgba(50, 36, 0, 0.9);  color: var(--color-gold); }
 
 /* Status overlay (awaiting / approved states) */
 .statusOverlay {
@@ -211,7 +211,7 @@
 
 .btnClaim {
   background: var(--color-amber);
-  color: #fff;
+  color: var(--color-white);
 }
 
 .btnClaim:hover:not(:disabled) {

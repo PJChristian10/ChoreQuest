@@ -39,7 +39,7 @@ const STAR_POSITIONS: readonly { top: number; left: number; size: number; delay:
   { top: 55, left: 90, size: 2, delay: 1.4 },
 ] as const;
 
-export function KioskHome({ onPlayerUnlocked, onParentUnlocked }: KioskHomeProps): JSX.Element {
+export function KioskHome({ onPlayerUnlocked, onParentUnlocked }: KioskHomeProps): React.JSX.Element {
   const state = useGameState();
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const [showParentPin, setShowParentPin] = useState(false);

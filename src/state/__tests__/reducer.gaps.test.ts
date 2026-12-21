@@ -107,6 +107,7 @@ describe("DENY_QUEST — gap branches", () => {
     const result = gameReducer(state, {
       type: "DENY_QUEST",
       claimId: "claim-1",
+      now: new Date(),
     });
 
     expect(result).toBe(state);

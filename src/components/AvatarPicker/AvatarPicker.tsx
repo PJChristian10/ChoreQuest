@@ -6,7 +6,7 @@ interface AvatarPickerProps {
   onSelect: (key: AvatarKey) => void;
 }
 
-export function AvatarPicker({ selected, onSelect }: AvatarPickerProps): JSX.Element {
+export function AvatarPicker({ selected, onSelect }: AvatarPickerProps): React.JSX.Element {
   return (
     <div
       role="radiogroup"

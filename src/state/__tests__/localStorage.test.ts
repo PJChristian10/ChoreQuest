@@ -1,17 +1,23 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
-import { saveState, loadState } from "../localStorage.js";
+import {
+  saveState,
+  loadState,
+  STORAGE_KEY,
+  loadFamilyId,
+  saveFamilyId,
+  clearFamilyId,
+  clearAll,
+} from "../localStorage.js";
 import type { GameState } from "../types.js";
 import type { Player } from "../../models/player.js";
 import type { Quest, QuestClaim } from "../../models/quest.js";
 import type { Reward, RewardRedemption } from "../../models/reward.js";
-import type { ParentSession } from "../../models/auth.js";
+import type { ParentConfig, ParentSession } from "../../models/auth.js";
 
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
-
-const STORAGE_KEY = "chorequest_state";
 
 function makeMinimalState(overrides: Partial<GameState> = {}): GameState {
   return {
@@ -241,6 +247,30 @@ describe("Date revival", () => {
     expect(loaded?.parentSession?.lastActivityAt.toISOString()).toBe(lastActivityAt.toISOString());
   });
 
+  it("revives parentConfig.lockedUntil as a Date object", () => {
+    const lockedUntil = new Date("2026-03-18T09:10:00.000Z");
+    const parentConfig: ParentConfig = {
+      hashedPin: "hash",
+      failedAttempts: 5,
+      lockedUntil,
+    };
+    const state = makeMinimalState({ parentConfig });
+    saveState(state);
+
+    const loaded = loadState();
+    expect(loaded?.parentConfig?.lockedUntil).toBeInstanceOf(Date);
+    expect(loaded?.parentConfig?.lockedUntil?.toISOString()).toBe(lockedUntil.toISOString());
+  });
+
+  it("leaves parentConfig.lockedUntil undefined when absent", () => {
+    const parentConfig: ParentConfig = { hashedPin: "hash", failedAttempts: 0 };
+    const state = makeMinimalState({ parentConfig });
+    saveState(state);
+
+    const loaded = loadState();
+    expect(loaded?.parentConfig?.lockedUntil).toBeUndefined();
+  });
+
   it("round-trips a full state with multiple Date fields correctly", () => {
     const now = new Date("2026-03-18T12:00:00.000Z");
     const player: Player = {
@@ -268,5 +298,42 @@ describe("Date revival", () => {
     const loaded = loadState();
     expect(loaded?.players[0]?.badges[0]?.awardedAt).toBeInstanceOf(Date);
     expect(loaded?.claims[0]?.claimedAt).toBeInstanceOf(Date);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Family ID override
+// ---------------------------------------------------------------------------
+
+describe("family id helpers", () => {
+  it("returns null when no family id has been saved", () => {
+    expect(loadFamilyId()).toBeNull();
+  });
+
+  it("round-trips a saved family id", () => {
+    saveFamilyId("family-uuid-123");
+    expect(loadFamilyId()).toBe("family-uuid-123");
+  });
+
+  it("clearFamilyId removes a previously saved family id", () => {
+    saveFamilyId("family-uuid-123");
+    clearFamilyId();
+    expect(loadFamilyId()).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// clearAll
+// ---------------------------------------------------------------------------
+
+describe("clearAll", () => {
+  it("removes both the game state and the family id override", () => {
+    saveState(makeMinimalState());
+    saveFamilyId("family-uuid-123");
+
+    clearAll();
+
+    expect(loadState()).toBeNull();
+    expect(loadFamilyId()).toBeNull();
   });
 });

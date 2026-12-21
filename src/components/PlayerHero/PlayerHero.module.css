@@ -80,7 +80,7 @@
   background: var(--color-danger, #E84A4A);
   border: none;
   border-radius: var(--radius-md, 10px);
-  color: #fff;
+  color: var(--color-white, #FFFFFF);
   font-family: var(--font-body, "Nunito", sans-serif);
   font-size: var(--text-base, 1rem);
   font-weight: 700;

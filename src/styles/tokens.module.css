@@ -15,6 +15,17 @@
   --color-green:    #7EC84A;  /* Green — success / complete      */
   --color-text:     #F5F0E8;  /* Warm off-white — body text      */
   --color-muted:    #8A9BB5;  /* Muted — metadata, labels        */
+  --color-white:    #FFFFFF;  /* Pure white — text on saturated accent buttons */
+  --color-danger:       #E84A4A;  /* Destructive actions (delete, reset) */
+  --color-danger-hover: #c93837;  /* Hover/active state for danger buttons */
+  --color-card: var(--color-surface);  /* Alias — see global.css comment */
+
+  /* Quest category badge accents (QuestCard) */
+  --color-cat-kitchen:  #c4843a;
+  --color-cat-cleaning: #6fa8dc;
+  --color-cat-pets:     #7ec84a;
+  --color-cat-school:   #b39ddb;
+  --color-cat-garden:   #66bb6a;
 
   /* ── Typography ─────────────────────────────────────────── */
   --font-display: "Cinzel Decorative", serif;   /* titles, ranks, quest names */

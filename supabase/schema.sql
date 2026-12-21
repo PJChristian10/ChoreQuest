@@ -1,6 +1,15 @@
 -- ================================================================
 -- ChoreQuest — Supabase Schema
 -- Run this in: Supabase Dashboard → SQL Editor → New Query
+--
+-- This is the canonical fresh-install script. It folds in the
+-- family_members migration (20260928000000_family_members.sql) so a new
+-- project doesn't need to run schema.sql followed by every migration by
+-- hand. An EXISTING project should instead run the migrations under
+-- supabase/migrations/ in order — re-running this file against a database
+-- that already has data is safe (every statement is idempotent) but the
+-- backfill step in the migration (seeding family_members from existing
+-- auth.users) has no equivalent here since a fresh install has no users yet.
 -- ================================================================
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -93,8 +102,38 @@ CREATE TABLE parent_config (
   family_id       UUID    PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   hashed_pin      TEXT    NOT NULL,
   failed_attempts INTEGER NOT NULL DEFAULT 0,
+  locked_until    TIMESTAMPTZ,
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- ── SYNC CODES (multi-device family join) ────────────────────────
+-- Each code maps to a family_id (auth.uid of the originating device) and
+-- expires after 24 hours. Consumed exclusively via consume_sync_code() below.
+CREATE TABLE sync_codes (
+  id          UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  family_id   UUID        NOT NULL,
+  code        CHAR(6)     NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at  TIMESTAMPTZ NOT NULL,
+  used        BOOLEAN     NOT NULL DEFAULT FALSE
+);
+
+CREATE INDEX idx_sync_codes_code      ON sync_codes(code);
+CREATE INDEX idx_sync_codes_family_id ON sync_codes(family_id);
+
+-- ── FAMILY MEMBERS (multi-device access grants) ──────────────────
+-- PK is (family_id, user_id): the natural key, makes duplicate memberships
+-- impossible without a second unique index, and turns the hot policy lookup
+-- into an index-only probe on the PK.
+CREATE TABLE family_members (
+  family_id  UUID        NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id    UUID        NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  role       TEXT        NOT NULL DEFAULT 'member' CHECK (role IN ('owner', 'member')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (family_id, user_id)
+);
+
+CREATE INDEX idx_family_members_user_id ON family_members(user_id);
 
 -- ── UPDATED_AT TRIGGERS ──────────────────────────────────────────
 CREATE OR REPLACE FUNCTION set_updated_at()
@@ -114,6 +153,123 @@ CREATE TRIGGER trg_rewards_updated_at
 CREATE TRIGGER trg_parent_config_updated_at
   BEFORE UPDATE ON parent_config FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
+-- ── MEMBERSHIP HELPER (breaks the RLS recursion trap) ────────────
+-- SECURITY DEFINER: runs as the function owner (postgres), who owns
+-- family_members and therefore bypasses its RLS. Without this, a policy on
+-- players that subqueries family_members, plus any policy on family_members
+-- that subqueries family_members, produces "infinite recursion detected in
+-- policy for relation family_members" (42P17).
+--
+-- STABLE (not VOLATILE): lets the planner hoist it to a once-per-statement
+-- InitPlan instead of re-running it per row. Not IMMUTABLE -- it reads
+-- auth.uid(), i.e. the request's JWT claims GUC.
+--
+-- search_path = '' with every object fully schema-qualified: an empty
+-- search_path is the only setting a caller cannot poison, which matters
+-- because this function runs with the owner's privileges.
+--
+-- The `p_family_id = auth.uid()` shortcut means the family owner is always a
+-- member of their own family even with no row present, so new sign-ups work
+-- with zero bootstrap.
+CREATE OR REPLACE FUNCTION is_family_member(p_family_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT p_family_id IS NOT NULL
+     AND auth.uid() IS NOT NULL
+     AND (
+       p_family_id = auth.uid()
+       OR EXISTS (
+         SELECT 1
+           FROM public.family_members fm
+          WHERE fm.family_id = p_family_id
+            AND fm.user_id  = auth.uid()
+       )
+     );
+$$;
+
+REVOKE ALL ON FUNCTION is_family_member(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION is_family_member(UUID) TO authenticated;
+-- service_role bypasses RLS entirely; anon is deliberately not granted.
+
+-- ── ATOMIC SYNC-CODE REDEMPTION ───────────────────────────────────
+-- Rejects: unauthenticated callers, malformed codes, nonexistent codes,
+-- expired codes, and codes already consumed by someone else. The caller can
+-- never choose the family_id -- it comes from the row. Returns the family_id,
+-- or null for every failure mode.
+CREATE OR REPLACE FUNCTION consume_sync_code(p_code TEXT)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_uid       UUID := auth.uid();
+  v_code      TEXT := upper(btrim(coalesce(p_code, '')));
+  v_family_id UUID;
+BEGIN
+  IF v_uid IS NULL THEN
+    RETURN NULL;                       -- not signed in
+  END IF;
+  IF v_code !~ '^[A-Z0-9]{6}$' THEN
+    RETURN NULL;                       -- malformed; never touches the table
+  END IF;
+
+  -- Single atomic claim. The `used = false` predicate is in the OUTER where
+  -- clause on purpose: under READ COMMITTED a concurrent redeemer blocks on
+  -- the row lock, then re-evaluates this predicate against the updated tuple
+  -- (EvalPlanQual), sees used = true, and updates zero rows. That is what
+  -- kills the TOCTOU race -- no explicit SELECT ... FOR UPDATE is required.
+  -- The id subquery pins it to one row, since `code` is not unique.
+  UPDATE public.sync_codes sc
+     SET used = true
+   WHERE sc.id = (
+           SELECT s.id
+             FROM public.sync_codes s
+            WHERE s.code = v_code
+              AND s.used = false
+              AND s.expires_at > now()
+            ORDER BY s.created_at DESC
+            LIMIT 1
+         )
+     AND sc.used = false
+     AND sc.expires_at > now()
+  RETURNING sc.family_id INTO v_family_id;
+
+  IF v_family_id IS NULL THEN
+    -- Idempotency: a retry / double-tap after a successful first call lands
+    -- here. Only resolve the code if the caller is ALREADY a member of the
+    -- family it points at, so this leaks nothing about other families' codes.
+    SELECT sc.family_id
+      INTO v_family_id
+      FROM public.sync_codes sc
+     WHERE sc.code = v_code
+       AND (
+         sc.family_id = v_uid
+         OR EXISTS (
+           SELECT 1 FROM public.family_members fm
+            WHERE fm.family_id = sc.family_id AND fm.user_id = v_uid
+         )
+       )
+     ORDER BY sc.created_at DESC
+     LIMIT 1;
+    RETURN v_family_id;                -- null => invalid / expired / taken
+  END IF;
+
+  INSERT INTO public.family_members (family_id, user_id, role)
+  VALUES (v_family_id, v_uid, 'member')
+  ON CONFLICT (family_id, user_id) DO NOTHING;
+
+  RETURN v_family_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION consume_sync_code(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION consume_sync_code(TEXT) TO authenticated;
+
 -- ── ROW-LEVEL SECURITY ───────────────────────────────────────────
 ALTER TABLE players            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE quests             ENABLE ROW LEVEL SECURITY;
@@ -121,20 +277,68 @@ ALTER TABLE quest_claims       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE rewards            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE reward_redemptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE parent_config      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sync_codes         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE family_members     ENABLE ROW LEVEL SECURITY;
 
--- Each anonymous session only sees its own family's rows
-CREATE POLICY "family_isolation" ON players
-  FOR ALL USING (family_id = auth.uid()) WITH CHECK (family_id = auth.uid());
-CREATE POLICY "family_isolation" ON quests
-  FOR ALL USING (family_id = auth.uid()) WITH CHECK (family_id = auth.uid());
-CREATE POLICY "family_isolation" ON quest_claims
-  FOR ALL USING (family_id = auth.uid()) WITH CHECK (family_id = auth.uid());
-CREATE POLICY "family_isolation" ON rewards
-  FOR ALL USING (family_id = auth.uid()) WITH CHECK (family_id = auth.uid());
-CREATE POLICY "family_isolation" ON reward_redemptions
-  FOR ALL USING (family_id = auth.uid()) WITH CHECK (family_id = auth.uid());
-CREATE POLICY "family_isolation" ON parent_config
-  FOR ALL USING (family_id = auth.uid()) WITH CHECK (family_id = auth.uid());
+-- Any family member (owner or joined-via-sync-code) sees/writes the family's rows.
+CREATE POLICY "family_member_access" ON players
+  FOR ALL TO authenticated USING (is_family_member(family_id)) WITH CHECK (is_family_member(family_id));
+CREATE POLICY "family_member_access" ON quests
+  FOR ALL TO authenticated USING (is_family_member(family_id)) WITH CHECK (is_family_member(family_id));
+CREATE POLICY "family_member_access" ON quest_claims
+  FOR ALL TO authenticated USING (is_family_member(family_id)) WITH CHECK (is_family_member(family_id));
+CREATE POLICY "family_member_access" ON rewards
+  FOR ALL TO authenticated USING (is_family_member(family_id)) WITH CHECK (is_family_member(family_id));
+CREATE POLICY "family_member_access" ON reward_redemptions
+  FOR ALL TO authenticated USING (is_family_member(family_id)) WITH CHECK (is_family_member(family_id));
+CREATE POLICY "family_member_access" ON parent_config
+  FOR ALL TO authenticated USING (is_family_member(family_id)) WITH CHECK (is_family_member(family_id));
+
+-- sync_codes: only the owning family may INSERT (generate) codes for itself
+-- or a family it belongs to. SELECT/UPDATE are deliberately NOT exposed to
+-- clients -- consume_sync_code() (SECURITY DEFINER) does that server-side, so
+-- a client can never enumerate or forge-consume another family's code.
+CREATE POLICY "sync_codes_insert" ON sync_codes
+  FOR INSERT TO authenticated WITH CHECK (is_family_member(family_id));
+
+-- family_members: never subqueries itself (would recurse) -- these policies
+-- are plain auth.uid() comparisons, not routed through is_family_member().
+CREATE POLICY "family_members_select" ON family_members
+  FOR SELECT TO authenticated USING (user_id = auth.uid() OR family_id = auth.uid());
+-- Self-bootstrap only; joining another family goes through consume_sync_code().
+CREATE POLICY "family_members_insert_self" ON family_members
+  FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid() AND family_id = auth.uid());
+-- A member may leave; the family owner may evict a member. No UPDATE policy:
+-- role changes are not a client operation.
+CREATE POLICY "family_members_delete" ON family_members
+  FOR DELETE TO authenticated USING (user_id = auth.uid() OR family_id = auth.uid());
+
+-- ── REALTIME ─────────────────────────────────────────────────────
+-- REPLICA IDENTITY FULL is required for DELETE events: with the default
+-- (PRIMARY KEY) identity the old tuple carries only the PK, so both a
+-- client's `family_id=eq.<id>` filter and Realtime's per-subscriber RLS check
+-- fail and the delete is never delivered.
+ALTER TABLE players            REPLICA IDENTITY FULL;
+ALTER TABLE quests             REPLICA IDENTITY FULL;
+ALTER TABLE quest_claims       REPLICA IDENTITY FULL;
+ALTER TABLE rewards            REPLICA IDENTITY FULL;
+ALTER TABLE reward_redemptions REPLICA IDENTITY FULL;
+ALTER TABLE parent_config      REPLICA IDENTITY FULL;
+
+DO $$
+DECLARE t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'players','quests','quest_claims','rewards','reward_redemptions','parent_config'
+  ] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+       WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = t
+    ) THEN
+      EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', t);
+    END IF;
+  END LOOP;
+END $$;
 
 -- ── INDEXES ──────────────────────────────────────────────────────
 CREATE INDEX idx_players_family      ON players(family_id);

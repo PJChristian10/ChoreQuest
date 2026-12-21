@@ -16,6 +16,21 @@
   --color-green:    #7EC84A;
   --color-text:     #F5F0E8;
   --color-muted:    #8A9BB5;
+  --color-white:    #FFFFFF;
+  --color-danger:       #E84A4A;
+  --color-danger-hover: #c93837;
+  /* Alias for --color-surface — many components already reference this name
+     via a `var(--color-card, #243558)` fallback; defining it for real here
+     makes those resolve to an actual custom property instead of always
+     falling through to the literal. */
+  --color-card: var(--color-surface);
+
+  /* Quest category badge accents (QuestCard) */
+  --color-cat-kitchen:  #c4843a;
+  --color-cat-cleaning: #6fa8dc;
+  --color-cat-pets:     #7ec84a;
+  --color-cat-school:   #b39ddb;
+  --color-cat-garden:   #66bb6a;
 
   --font-display: "Cinzel Decorative", serif;
   --font-body:    "Nunito", sans-serif;

@@ -172,7 +172,7 @@ describe("reducer — DELETE_PLAYER", () => {
     const p2 = makePlayer({ id: "p2" });
     const state = makeGameState({ players: [p1, p2], parentSession: makeActiveSession() });
 
-    const result = gameReducer(state, { type: "DELETE_PLAYER", playerId: "p1" });
+    const result = gameReducer(state, { type: "DELETE_PLAYER", playerId: "p1", now: new Date() });
 
     expect(result.players).toHaveLength(1);
     expect(result.players[0]?.id).toBe("p2");
@@ -189,7 +189,7 @@ describe("reducer — DELETE_PLAYER", () => {
       parentSession: makeActiveSession(),
     });
 
-    const result = gameReducer(state, { type: "DELETE_PLAYER", playerId: "p1" });
+    const result = gameReducer(state, { type: "DELETE_PLAYER", playerId: "p1", now: new Date() });
 
     expect(result.claims).toHaveLength(1);
     expect(result.claims[0]?.playerId).toBe("p2");
@@ -199,7 +199,7 @@ describe("reducer — DELETE_PLAYER", () => {
     const p1 = makePlayer({ id: "p1" });
     const state = makeGameState({ players: [p1], parentSession: null });
 
-    const result = gameReducer(state, { type: "DELETE_PLAYER", playerId: "p1" });
+    const result = gameReducer(state, { type: "DELETE_PLAYER", playerId: "p1", now: new Date() });
 
     expect(result).toBe(state);
   });
@@ -208,7 +208,7 @@ describe("reducer — DELETE_PLAYER", () => {
     const p1 = makePlayer({ id: "p1" });
     const state = makeGameState({ players: [p1], parentSession: makeActiveSession() });
 
-    const result = gameReducer(state, { type: "DELETE_PLAYER", playerId: "p-nonexistent" });
+    const result = gameReducer(state, { type: "DELETE_PLAYER", playerId: "p-nonexistent", now: new Date() });
 
     expect(result.players).toHaveLength(1);
   });

@@ -8,7 +8,7 @@ interface PlayerCardProps {
   onSelect: (playerId: string) => void;
 }
 
-export function PlayerCard({ player, onSelect }: PlayerCardProps): JSX.Element {
+export function PlayerCard({ player, onSelect }: PlayerCardProps): React.JSX.Element {
   const avatarEmoji = getAvatarEmoji(player.avatar ?? "");
   const levelTitle = getLevelTitle(player.level);
 

@@ -5,7 +5,7 @@ interface QuestCardHeaderProps {
   quest: Quest;
 }
 
-export function QuestCardHeader({ quest }: QuestCardHeaderProps): JSX.Element {
+export function QuestCardHeader({ quest }: QuestCardHeaderProps): React.JSX.Element {
   const totalStars = 3;
   const filledStars = quest.difficulty;
 

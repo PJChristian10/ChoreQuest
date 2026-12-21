@@ -7,7 +7,7 @@ interface PinDotsProps {
 
 const TOTAL_DOTS = 4;
 
-export function PinDots({ length, status = "idle" }: PinDotsProps): JSX.Element {
+export function PinDots({ length, status = "idle" }: PinDotsProps): React.JSX.Element {
   const containerClass = [
     styles.pinDots,
     status === "error" ? styles.pinDotsError : "",

@@ -3,7 +3,7 @@ import { claimQuest, approveQuest, denyQuest } from "../services/questService.js
 import { redeemReward, fulfillRedemption } from "../services/rewardService.js";
 import { updateStreak } from "../services/streakService.js";
 import { resetWeekly } from "../services/leaderboardService.js";
-import { isSessionActive } from "../services/authService.js";
+import { isSessionActive, recordPinAttempt } from "../services/authService.js";
 
 // ---------------------------------------------------------------------------
 // INITIAL_STATE
@@ -57,7 +57,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     // APPROVE_QUEST
     // -----------------------------------------------------------------------
     case "APPROVE_QUEST": {
-      if (!state.parentSession || !isSessionActive(state.parentSession, new Date())) return state;
+      if (!state.parentSession || !isSessionActive(state.parentSession, action.now)) return state;
       const claim = state.claims.find((c) => c.id === action.claimId);
       if (claim === undefined) return state;
 
@@ -104,7 +104,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     // DENY_QUEST
     // -----------------------------------------------------------------------
     case "DENY_QUEST": {
-      if (!state.parentSession || !isSessionActive(state.parentSession, new Date())) return state;
+      if (!state.parentSession || !isSessionActive(state.parentSession, action.now)) return state;
       const claim = state.claims.find((c) => c.id === action.claimId);
       if (claim === undefined) return state;
 
@@ -151,7 +151,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     // FULFILL_REDEMPTION
     // -----------------------------------------------------------------------
     case "FULFILL_REDEMPTION": {
-      if (!state.parentSession || !isSessionActive(state.parentSession, new Date())) return state;
+      if (!state.parentSession || !isSessionActive(state.parentSession, action.now)) return state;
       const redemption = state.redemptions.find((r) => r.id === action.redemptionId);
       if (redemption === undefined) return state;
 
@@ -220,9 +220,22 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       // Initial setup (no existing parentConfig) does not require a session.
       // Re-configuration after setup requires an active parent session.
       if (state.parentConfig !== null) {
-        if (!state.parentSession || !isSessionActive(state.parentSession, new Date())) return state;
+        if (!state.parentSession || !isSessionActive(state.parentSession, action.now)) return state;
       }
       return { ...state, parentConfig: action.config };
+    }
+
+    // -----------------------------------------------------------------------
+    // RECORD_PIN_ATTEMPT — deliberately unguarded (no session exists yet);
+    // records only success/now against the existing parentConfig, never
+    // accepts a caller-supplied config.
+    // -----------------------------------------------------------------------
+    case "RECORD_PIN_ATTEMPT": {
+      if (state.parentConfig === null) return state;
+      return {
+        ...state,
+        parentConfig: recordPinAttempt(state.parentConfig, action.success, action.now),
+      };
     }
 
     // -----------------------------------------------------------------------
@@ -304,7 +317,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     // DELETE_PLAYER — remove a player and their associated claims/redemptions
     // -----------------------------------------------------------------------
     case "DELETE_PLAYER": {
-      if (!state.parentSession || !isSessionActive(state.parentSession, new Date())) return state;
+      if (!state.parentSession || !isSessionActive(state.parentSession, action.now)) return state;
       return {
         ...state,
         players: state.players.filter((p) => p.id !== action.playerId),

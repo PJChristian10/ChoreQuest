@@ -6,7 +6,12 @@ import { getQuestArt } from "../utils/questArtUtils.js";
 // Constants
 // ---------------------------------------------------------------------------
 
-const STORAGE_KEY = "chorequest_state";
+export const STORAGE_KEY = "chorequest_state";
+
+/** Written by the Join Family flow on device 2; read by GameContext to pick
+ *  the effective family_id for Supabase queries instead of the signed-in
+ *  user's own uid. */
+const FAMILY_ID_KEY = "chorequest_family_id";
 
 // Required top-level keys that must be present for a valid GameState
 const REQUIRED_KEYS: ReadonlyArray<keyof GameState> = [
@@ -125,13 +130,26 @@ function reviveDates(raw: Record<string, unknown>): GameState {
         }
       : rawSession;
 
+  // parentConfig.lockedUntil
+  const rawConfig = raw["parentConfig"];
+  const parentConfig =
+    rawConfig !== null && typeof rawConfig === "object"
+      ? {
+          ...(rawConfig as Record<string, unknown>),
+          lockedUntil:
+            (rawConfig as Record<string, unknown>)["lockedUntil"] !== undefined
+              ? reviveDateString((rawConfig as Record<string, unknown>)["lockedUntil"])
+              : undefined,
+        }
+      : rawConfig;
+
   return {
     players,
     quests,
     claims,
     rewards,
     redemptions,
-    parentConfig: raw["parentConfig"] as GameState["parentConfig"],
+    parentConfig,
     parentSession,
   } as GameState;
 }
@@ -162,5 +180,50 @@ export function loadState(): GameState | null {
     return reviveDates(parsed);
   } catch {
     return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Family ID override (multi-device join)
+// ---------------------------------------------------------------------------
+
+/** Reads the joined-family override id, or null if this device hasn't
+ *  joined another family (or storage is unavailable). */
+export function loadFamilyId(): string | null {
+  try {
+    return localStorage.getItem(FAMILY_ID_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Persists the joined-family override id. Returns false on storage failure. */
+export function saveFamilyId(familyId: string): boolean {
+  try {
+    localStorage.setItem(FAMILY_ID_KEY, familyId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Removes the joined-family override, e.g. after access is revoked. */
+export function clearFamilyId(): void {
+  try {
+    localStorage.removeItem(FAMILY_ID_KEY);
+  } catch {
+    // best-effort
+  }
+}
+
+// ---------------------------------------------------------------------------
+// clearAll — full local reset (System tab "Reset" action)
+// ---------------------------------------------------------------------------
+
+export function clearAll(): void {
+  try {
+    localStorage.clear();
+  } catch {
+    // best-effort
   }
 }

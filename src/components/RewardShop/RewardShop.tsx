@@ -17,7 +17,7 @@ export function RewardShop({
   activePlayerId,
   onBack,
   verifyPin = verifyPlayerPin,
-}: RewardShopProps): JSX.Element | null {
+}: RewardShopProps): React.JSX.Element | null {
   const state = useGameState();
   const dispatch = useGameDispatch();
   const [selectedRewardId, setSelectedRewardId] = useState<string | null>(null);

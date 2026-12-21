@@ -16,7 +16,7 @@ type ScreenStatus = "idle" | "verifying" | "error" | "success";
 export function ParentReauthScreen({
   onSuccess,
   verifyPin,
-}: ParentReauthScreenProps): JSX.Element {
+}: ParentReauthScreenProps): React.JSX.Element {
   const [digits, setDigits] = useState<string[]>([]);
   const [status, setStatus] = useState<ScreenStatus>("idle");
   const statusRef = useRef<ScreenStatus>("idle");

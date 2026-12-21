@@ -13,7 +13,7 @@ export function RewardCard({
   playerCoins,
   onRedeem,
   nowFn = () => new Date(),
-}: RewardCardProps): JSX.Element | null {
+}: RewardCardProps): React.JSX.Element | null {
   // Inactive: don't render at all
   if (!reward.isActive) {
     return null;

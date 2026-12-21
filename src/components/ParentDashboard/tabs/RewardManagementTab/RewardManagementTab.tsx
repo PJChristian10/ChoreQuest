@@ -30,7 +30,7 @@ const defaultFormState: RewardFormState = {
   category: "privileges",
 };
 
-export function RewardManagementTab({ onSessionExpired }: RewardManagementTabProps): JSX.Element {
+export function RewardManagementTab({ onSessionExpired }: RewardManagementTabProps): React.JSX.Element {
   const state = useGameState();
   const dispatch = useGameDispatch();
   const [showForm, setShowForm] = useState(false);

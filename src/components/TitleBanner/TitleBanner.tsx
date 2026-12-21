@@ -1,6 +1,6 @@
 import styles from "./TitleBanner.module.css";
 
-export function TitleBanner(): JSX.Element {
+export function TitleBanner(): React.JSX.Element {
   return (
     <div className={styles.banner} aria-label="ChoreQuest">
       {/* Animated portal rings */}

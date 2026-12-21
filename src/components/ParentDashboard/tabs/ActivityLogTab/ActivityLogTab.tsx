@@ -45,7 +45,7 @@ function buildRedemptionEntry(
   };
 }
 
-export function ActivityLogTab(): JSX.Element {
+export function ActivityLogTab(): React.JSX.Element {
   const state = useGameState();
 
   const entries: LogEntry[] = [];

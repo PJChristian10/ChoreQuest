@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from "react";
-import { useGameDispatch } from "../../state/GameContext.js";
+import { useGameDispatch, useAuthStatus } from "../../state/GameContext.js";
+import { AuthGate } from "../AuthGate/AuthGate.js";
 import { TitleBanner } from "../TitleBanner/TitleBanner.js";
 import { hashPin } from "../../services/authService.js";
 import { NumPad } from "../NumPad/NumPad.js";
@@ -18,7 +19,8 @@ import {
   instantiateSelectedQuests,
   instantiateSelectedRewards,
 } from "../../services/templateService.js";
-import { getSupabaseClient } from "../../lib/supabaseClient.js";
+import { consumeSyncCode } from "../../services/syncCodeService.js";
+import { saveFamilyId } from "../../state/localStorage.js";
 import styles from "./SetupWizard.module.css";
 
 interface SetupWizardProps {
@@ -402,21 +404,10 @@ function JoinFamilyStep({ onBack }: JoinFamilyStepProps) {
     setStatus("loading");
     setErrorMsg(null);
 
-    const client = getSupabaseClient();
-    if (!client) {
-      setErrorMsg(
-        "Supabase is not configured on this device. Make sure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set in .env.local."
-      );
-      setStatus("error");
-      return;
-    }
-
     try {
-      const { data, error: rpcError } = await client.rpc("redeem_sync_code", {
-        p_code: code.trim().toUpperCase(),
-      });
+      const familyId = await consumeSyncCode(code.trim());
 
-      if (rpcError || !data || (data as { error?: string }).error) {
+      if (!familyId) {
         setErrorMsg(
           "Invalid or expired code. Generate a fresh one from the original device: Parent Dashboard → System tab → Generate Sync Code."
         );
@@ -424,20 +415,10 @@ function JoinFamilyStep({ onBack }: JoinFamilyStepProps) {
         return;
       }
 
-      const tokens = data as { access_token: string; refresh_token: string };
+      // Store the family_id override so GameContext loads the correct family.
+      saveFamilyId(familyId);
 
-      const { error: sessionError } = await client.auth.setSession({
-        access_token: tokens.access_token,
-        refresh_token: tokens.refresh_token,
-      });
-
-      if (sessionError) {
-        setErrorMsg("Failed to establish session. Please try again.");
-        setStatus("error");
-        return;
-      }
-
-      // Session established — reload so GameContext re-initialises with the correct family ID.
+      // Reload — GameContext will pick up the override and load remote state.
       window.location.reload();
     } catch {
       setErrorMsg("Something went wrong. Please try again.");
@@ -453,7 +434,7 @@ function JoinFamilyStep({ onBack }: JoinFamilyStepProps) {
       <p className={styles.stepSubheading}>
         On the original device open{" "}
         <strong>Parent Dashboard → System → Generate Sync Code</strong>, then
-        enter the 10-character code below.
+        enter the 6-character code below.
       </p>
 
       {errorMsg !== null && (
@@ -467,9 +448,9 @@ function JoinFamilyStep({ onBack }: JoinFamilyStepProps) {
           type="text"
           className={styles.syncCodeInput}
           value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, "").slice(0, 10))}
-          placeholder="ABCD EF234"
-          maxLength={10}
+          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, "").slice(0, 6))}
+          placeholder="XK4R2M"
+          maxLength={6}
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="characters"
@@ -478,14 +459,14 @@ function JoinFamilyStep({ onBack }: JoinFamilyStepProps) {
       </div>
 
       <button
-        aria-label="Connect to family"
+        aria-label="Join family"
         className={styles.nextButton}
-        disabled={code.trim().length < 10 || status === "loading"}
+        disabled={code.trim().length < 6 || status === "loading"}
         onClick={() => {
           void handleConnect();
         }}
       >
-        {status === "loading" ? "Connecting…" : "Connect to Family"}
+        {status === "loading" ? "Joining…" : "Join Family"}
       </button>
 
       <button
@@ -503,7 +484,8 @@ function JoinFamilyStep({ onBack }: JoinFamilyStepProps) {
 
 type WizardStep = "welcome" | "join" | "pin" | "choice" | "players" | "select-quests" | "select-rewards" | "done";
 
-export function SetupWizard({ onComplete, onParentPortal }: SetupWizardProps): JSX.Element {
+export function SetupWizard({ onComplete, onParentPortal }: SetupWizardProps): React.JSX.Element {
+  const authStatus = useAuthStatus();
   const [step, setStep] = useState<WizardStep>("welcome");
   const [selectedQuestIds, setSelectedQuestIds] = useState<Set<string>>(
     () => new Set(DEFAULT_QUEST_IDS)
@@ -518,6 +500,7 @@ export function SetupWizard({ onComplete, onParentPortal }: SetupWizardProps): J
       dispatch({
         type: "SET_PARENT_CONFIG",
         config: { hashedPin, failedAttempts: 0 },
+        now: new Date(),
       });
       setStep("choice");
     },
@@ -587,6 +570,17 @@ export function SetupWizard({ onComplete, onParentPortal }: SetupWizardProps): J
     onComplete();
   }, [selectedQuestIds, selectedRewardIds, dispatch, onComplete]);
 
+  // When there is no Supabase session yet, show email auth as the first step.
+  // onAuthStateChange in GameContext will update authStatus to "authenticated"
+  // after OTP verification, causing this guard to lift without a page reload.
+  if (authStatus === "unauthenticated") {
+    return (
+      <div className={styles.wizard}>
+        <AuthGate onAuthenticated={() => {}} />
+      </div>
+    );
+  }
+
   return (
     <div className={styles.wizard}>
       {step === "welcome" && (
@@ -606,11 +600,11 @@ export function SetupWizard({ onComplete, onParentPortal }: SetupWizardProps): J
             Get Started
           </button>
           <button
-            aria-label="Join existing family"
+            aria-label="Join an existing family"
             className={styles.joinButton}
             onClick={() => setStep("join")}
           >
-            Join existing family
+            Already have a family set up? Join with a sync code
           </button>
         </div>
       )}

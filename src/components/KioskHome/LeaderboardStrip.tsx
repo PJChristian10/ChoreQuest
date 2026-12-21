@@ -14,7 +14,7 @@ function getRankDisplay(rank: number): { type: "emoji"; value: string } | { type
   return { type: "number", value: rank };
 }
 
-export function LeaderboardStrip({ players }: LeaderboardStripProps): JSX.Element {
+export function LeaderboardStrip({ players }: LeaderboardStripProps): React.JSX.Element {
   const allZero = players.every((p) => p.weeklyCoins === 0);
   const { entries } = rankPlayers(players);
 

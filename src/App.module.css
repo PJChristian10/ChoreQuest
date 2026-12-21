@@ -1,11 +1,22 @@
+.authLoading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background-color: var(--color-bg);
+  font-family: var(--font-body);
+  color: var(--color-muted);
+  font-size: var(--text-base);
+}
+
 .saveFailedBanner {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 9999;
-  background: #E24B4A;
-  color: #fff;
+  background: var(--color-danger, #E84A4A);
+  color: var(--color-white, #FFFFFF);
   font-family: var(--font-body, "Nunito", sans-serif);
   font-size: var(--text-sm, 0.875rem);
   font-weight: 700;

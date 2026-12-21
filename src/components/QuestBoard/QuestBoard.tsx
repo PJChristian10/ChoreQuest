@@ -23,7 +23,7 @@ export function QuestBoard({
   activePlayerId,
   onPlayerSelect,
   onExit,
-}: QuestBoardProps): JSX.Element | null {
+}: QuestBoardProps): React.JSX.Element | null {
   const state = useGameState();
   const dispatch = useGameDispatch();
   const [filterSortOptions, setFilterSortOptions] =

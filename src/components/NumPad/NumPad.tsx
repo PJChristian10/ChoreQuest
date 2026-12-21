@@ -8,7 +8,7 @@ interface NumPadProps {
 
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 
-export function NumPad({ onDigit, onBackspace, disabled = false }: NumPadProps): JSX.Element {
+export function NumPad({ onDigit, onBackspace, disabled = false }: NumPadProps): React.JSX.Element {
   return (
     <div className={styles.numpad} aria-label="Number pad">
       {DIGITS.map((digit) => (

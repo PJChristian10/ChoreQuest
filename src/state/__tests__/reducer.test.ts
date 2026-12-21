@@ -369,7 +369,7 @@ describe("DENY_QUEST", () => {
     const claim = makeClaim({ questId: "quest-1" });
     const state = makeState({ quests: [quest], claims: [claim], parentSession: makeActiveSession() });
 
-    const result = gameReducer(state, { type: "DENY_QUEST", claimId: "claim-1" });
+    const result = gameReducer(state, { type: "DENY_QUEST", claimId: "claim-1", now: new Date() });
 
     const updatedClaim = result.claims.find((c) => c.id === "claim-1");
     const updatedQuest = result.quests.find((q) => q.id === "quest-1");
@@ -380,7 +380,7 @@ describe("DENY_QUEST", () => {
   it("returns unchanged state if claimId not found", () => {
     const state = makeState({ parentSession: makeActiveSession() });
 
-    const result = gameReducer(state, { type: "DENY_QUEST", claimId: "nonexistent-claim" });
+    const result = gameReducer(state, { type: "DENY_QUEST", claimId: "nonexistent-claim", now: new Date() });
 
     expect(result).toBe(state);
   });
@@ -693,7 +693,7 @@ describe("SET_PARENT_CONFIG", () => {
     // parentConfig is null (initial setup) — no session required
     const state = makeState({ parentConfig: null, parentSession: null });
 
-    const result = gameReducer(state, { type: "SET_PARENT_CONFIG", config });
+    const result = gameReducer(state, { type: "SET_PARENT_CONFIG", config, now: new Date() });
 
     expect(result.parentConfig).toBe(config);
   });
@@ -703,7 +703,7 @@ describe("SET_PARENT_CONFIG", () => {
     const newConfig = makeParentConfig({ hashedPin: "newhash" });
     const state = makeState({ parentConfig: existingConfig, parentSession: makeActiveSession() });
 
-    const result = gameReducer(state, { type: "SET_PARENT_CONFIG", config: newConfig });
+    const result = gameReducer(state, { type: "SET_PARENT_CONFIG", config: newConfig, now: new Date() });
 
     expect(result.parentConfig).toBe(newConfig);
   });

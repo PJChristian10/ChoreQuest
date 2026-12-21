@@ -7,7 +7,7 @@ interface PlayerHeroProps {
   onExit?: () => void;
 }
 
-export function PlayerHero({ player, onExit }: PlayerHeroProps): JSX.Element {
+export function PlayerHero({ player, onExit }: PlayerHeroProps): React.JSX.Element {
   const progress = getXpProgress(player);
   const levelTitle = getLevelTitle(player.level);
 

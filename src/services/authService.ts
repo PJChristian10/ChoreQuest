@@ -4,6 +4,11 @@ import type { Player } from "../models/player.js";
 
 export const SESSION_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
 
+// Mirrors the values PlayerPinOverlay already uses for the player-PIN
+// lockout (src/components/PlayerPinOverlay/PlayerPinOverlay.tsx).
+export const MAX_PIN_ATTEMPTS = 5;
+export const PIN_LOCKOUT_DURATION_MS = 5 * 60 * 1000; // 5 minutes
+
 // ---------------------------------------------------------------------------
 // hashPin
 // ---------------------------------------------------------------------------
@@ -109,6 +114,50 @@ export async function verifyAndRecord(
     ? { ...config, failedAttempts: 0 }
     : { ...config, failedAttempts: config.failedAttempts + 1 };
   return { success, config: updatedConfig };
+}
+
+// ---------------------------------------------------------------------------
+// recordPinAttempt / isPinLockedOut
+// ---------------------------------------------------------------------------
+
+/**
+ * Records the outcome of a parent PIN attempt that has ALREADY been verified
+ * by the caller (the reducer dispatches this synchronously; bcrypt.compare is
+ * async and must run before dispatch — see RECORD_PIN_ATTEMPT).
+ *
+ * On success       → failedAttempts and lockedUntil both reset.
+ * On failure       → failedAttempts incremented.
+ * On failure that  → lockedUntil set to `now + PIN_LOCKOUT_DURATION_MS`.
+ *   crosses the threshold
+ *
+ * Never mutates the incoming config. Unlike verifyAndRecord, this does not
+ * itself call bcrypt — it only records a result the caller already has.
+ */
+export function recordPinAttempt(
+  config: ParentConfig,
+  success: boolean,
+  now: Date
+): ParentConfig {
+  if (success) {
+    // exactOptionalPropertyTypes forbids `lockedUntil: undefined` — omit the
+    // key entirely rather than assign undefined to it.
+    const { lockedUntil: _lockedUntil, ...cleared } = config;
+    return { ...cleared, failedAttempts: 0 };
+  }
+  const failedAttempts = config.failedAttempts + 1;
+  if (failedAttempts >= MAX_PIN_ATTEMPTS) {
+    return {
+      ...config,
+      failedAttempts,
+      lockedUntil: new Date(now.getTime() + PIN_LOCKOUT_DURATION_MS),
+    };
+  }
+  return { ...config, failedAttempts };
+}
+
+/** True while a prior lockout (see recordPinAttempt) has not yet elapsed. */
+export function isPinLockedOut(config: ParentConfig, now: Date): boolean {
+  return config.lockedUntil !== undefined && now.getTime() < config.lockedUntil.getTime();
 }
 
 // ---------------------------------------------------------------------------

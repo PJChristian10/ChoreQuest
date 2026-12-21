@@ -21,7 +21,7 @@ interface EditState {
   adjustmentReason: string;
 }
 
-export function PlayerManagementTab({ onSessionExpired }: PlayerManagementTabProps): JSX.Element {
+export function PlayerManagementTab({ onSessionExpired }: PlayerManagementTabProps): React.JSX.Element {
   const state = useGameState();
   const dispatch = useGameDispatch();
   const [editState, setEditState] = useState<EditState | null>(null);
@@ -47,7 +47,7 @@ export function PlayerManagementTab({ onSessionExpired }: PlayerManagementTabPro
   }
 
   function handleDeletePlayer(playerId: string) {
-    guardedDispatch({ type: "DELETE_PLAYER", playerId });
+    guardedDispatch({ type: "DELETE_PLAYER", playerId, now: new Date() });
     setConfirmDeleteId(null);
     setEditState(null);
   }

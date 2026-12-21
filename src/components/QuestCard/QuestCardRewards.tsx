@@ -8,7 +8,7 @@ interface QuestCardRewardsProps {
 export function QuestCardRewards({
   xpReward,
   coinReward,
-}: QuestCardRewardsProps): JSX.Element {
+}: QuestCardRewardsProps): React.JSX.Element {
   return (
     <div className={styles.rewards}>
       <span className={`${styles.badge} ${styles.xpBadge}`}>

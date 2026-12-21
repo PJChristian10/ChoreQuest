@@ -89,7 +89,7 @@
 
 .importError {
   font-family: var(--font-body, "Nunito", sans-serif);
-  color: #E24B4A;
+  color: var(--color-danger, #E84A4A);
   font-size: 0.9rem;
   margin: 0;
 }
@@ -182,11 +182,20 @@
 }
 
 .syncCodeText {
-  font-family: monospace;
-  font-size: 0.75rem;
-  color: var(--color-text, #F5F0E8);
-  word-break: break-all;
-  line-height: 1.5;
+  font-family: var(--font-display, "Cinzel Decorative", serif);
+  font-size: 2rem;
+  color: var(--color-gold, #F0C040);
+  letter-spacing: 0.25em;
+  text-align: center;
+  margin: 0.25rem 0;
+}
+
+.syncCodeExpiry {
+  font-family: var(--font-body, "Nunito", sans-serif);
+  color: var(--color-muted, #8A9BB5);
+  font-size: 0.8rem;
+  text-align: center;
+  margin: 0;
 }
 
 .syncCopyButton {
@@ -196,21 +205,120 @@
   background: var(--color-green, #7EC84A);
   border: none;
   border-radius: 0.5rem;
-  color: #1B2A4A;
+  color: var(--color-bg, #1B2A4A);
   font-family: var(--font-body, "Nunito", sans-serif);
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: opacity 0.15s;
 }
 
 .syncCopyButton:hover {
-  background: #6ab33e;
+  opacity: 0.85;
 }
 
 .syncError {
   font-family: var(--font-body, "Nunito", sans-serif);
-  color: #E24B4A;
+  color: var(--color-danger, #E84A4A);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+/* Email link zone card */
+
+.emailZone {
+  background: rgba(138, 155, 181, 0.06);
+  border: 1.5px solid rgba(138, 155, 181, 0.3);
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.emailHeading {
+  font-family: var(--font-body, "Nunito", sans-serif);
+  color: var(--color-text, #F5F0E8);
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.emailDesc {
+  font-family: var(--font-body, "Nunito", sans-serif);
+  color: var(--color-muted, #8A9BB5);
+  font-size: 0.9rem;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.emailRow {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+.emailInput {
+  flex: 1;
+  min-width: 200px;
+  padding: 0.75rem 1rem;
+  background: var(--color-bg, #1B2A4A);
+  border: 1.5px solid rgba(138, 155, 181, 0.4);
+  border-radius: 0.5rem;
+  color: var(--color-text, #F5F0E8);
+  font-family: var(--font-body, "Nunito", sans-serif);
+  font-size: 1rem;
+  min-height: var(--touch-min, 60px);
+  box-sizing: border-box;
+  outline: none;
+}
+
+.emailInput:focus {
+  border-color: var(--color-muted, #8A9BB5);
+}
+
+.emailInput:disabled {
+  opacity: 0.6;
+}
+
+.emailButton {
+  min-height: var(--touch-min, 60px);
+  padding: 0.75rem 1.5rem;
+  background: var(--color-card, #243558);
+  border: 1.5px solid rgba(138, 155, 181, 0.5);
+  border-radius: 0.5rem;
+  color: var(--color-text, #F5F0E8);
+  font-family: var(--font-body, "Nunito", sans-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  white-space: nowrap;
+}
+
+.emailButton:hover:not(:disabled) {
+  border-color: var(--color-muted, #8A9BB5);
+  background: rgba(138, 155, 181, 0.1);
+}
+
+.emailButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.emailSuccess {
+  font-family: var(--font-body, "Nunito", sans-serif);
+  color: var(--color-green, #7EC84A);
+  font-size: 0.9rem;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.emailError {
+  font-family: var(--font-body, "Nunito", sans-serif);
+  color: var(--color-danger, #E84A4A);
   font-size: 0.9rem;
   margin: 0;
 }
@@ -229,7 +337,7 @@
 
 .dangerHeading {
   font-family: var(--font-body, "Nunito", sans-serif);
-  color: #E24B4A;
+  color: var(--color-danger, #E84A4A);
   font-size: 1rem;
   font-weight: 700;
   margin: 0;
@@ -247,10 +355,10 @@
   align-self: flex-start;
   min-height: var(--touch-min, 60px);
   padding: 0.75rem 1.5rem;
-  background: #E24B4A;
+  background: var(--color-danger, #E84A4A);
   border: none;
   border-radius: 0.5rem;
-  color: #fff;
+  color: var(--color-white, #FFFFFF);
   font-family: var(--font-body, "Nunito", sans-serif);
   font-size: 1rem;
   font-weight: 700;
@@ -259,7 +367,7 @@
 }
 
 .resetButton:hover {
-  background: #c93837;
+  background: var(--color-danger-hover, #c93837);
 }
 
 /* Modal overlay */
@@ -288,7 +396,7 @@
 
 .modalTitle {
   font-family: var(--font-display, "Cinzel Decorative", serif);
-  color: #E24B4A;
+  color: var(--color-danger, #E84A4A);
   font-size: 1.25rem;
   margin: 0;
 }
@@ -329,7 +437,7 @@
 }
 
 .confirmInput:focus {
-  border-color: #E24B4A;
+  border-color: var(--color-danger, #E84A4A);
 }
 
 .modalActions {
@@ -359,10 +467,10 @@
 .confirmButton {
   min-height: var(--touch-min, 60px);
   padding: 0.75rem 1.5rem;
-  background: #E24B4A;
+  background: var(--color-danger, #E84A4A);
   border: none;
   border-radius: 0.5rem;
-  color: #fff;
+  color: var(--color-white, #FFFFFF);
   font-family: var(--font-body, "Nunito", sans-serif);
   font-size: 1rem;
   font-weight: 700;
@@ -376,7 +484,7 @@
 }
 
 .confirmButton:not(:disabled):hover {
-  background: #c93837;
+  background: var(--color-danger-hover, #c93837);
 }
 
 /* Import confirmation modal — amber/warning variant */
@@ -420,14 +528,14 @@
   background: var(--color-amber, #E8734A);
   border: none;
   border-radius: 0.5rem;
-  color: #fff;
+  color: var(--color-white, #FFFFFF);
   font-family: var(--font-body, "Nunito", sans-serif);
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: opacity 0.15s;
 }
 
 .importConfirmButton:hover {
-  background: #cf5f38;
+  opacity: 0.85;
 }

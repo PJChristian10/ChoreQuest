@@ -108,6 +108,19 @@ describe("SetupWizard", () => {
     expect(screen.getByRole("heading", { name: /Create Parent PIN/i })).toBeInTheDocument();
   });
 
+  it("'Join an existing family' button on the welcome step opens the Join Family step", () => {
+    renderWizard();
+    fireEvent.click(screen.getByRole("button", { name: /Join an existing family/i }));
+    expect(screen.getByRole("heading", { name: /Join Existing Family/i })).toBeInTheDocument();
+  });
+
+  it("Join Family step's Back button returns to the welcome step", () => {
+    renderWizard();
+    fireEvent.click(screen.getByRole("button", { name: /Join an existing family/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Back/i }));
+    expect(screen.getByRole("heading", { name: /Welcome to ChoreQuest!/i })).toBeInTheDocument();
+  });
+
   it("step 2 shows 'Create Parent PIN' heading", () => {
     renderWizard();
     fireEvent.click(screen.getByRole("button", { name: /Get started/i }));

@@ -103,12 +103,12 @@
   -webkit-mask: radial-gradient(
     farthest-side,
     transparent calc(100% - 2px),
-    #fff calc(100% - 2px)
+    var(--color-white, #FFFFFF) calc(100% - 2px)
   );
   mask: radial-gradient(
     farthest-side,
     transparent calc(100% - 2px),
-    #fff calc(100% - 2px)
+    var(--color-white, #FFFFFF) calc(100% - 2px)
   );
 }
 

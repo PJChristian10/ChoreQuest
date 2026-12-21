@@ -1,0 +1,82 @@
+.screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background-color: var(--color-bg);
+  padding: var(--space-6) var(--space-4);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 420px;
+  background-color: var(--color-surface);
+  border-radius: var(--radius-lg);
+  padding: var(--space-10) var(--space-8);
+  box-shadow: var(--shadow-raised);
+}
+
+.heading {
+  font-family: var(--font-display);
+  color: var(--color-gold);
+  font-size: var(--text-2xl);
+  text-align: center;
+  margin: 0;
+}
+
+.subheading {
+  font-family: var(--font-body);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.errorMessage {
+  color: var(--color-amber);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  margin: 0;
+  text-align: center;
+  width: 100%;
+}
+
+.googleButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-md);
+  border: 2px solid var(--color-muted);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: 700;
+  cursor: pointer;
+  min-height: var(--touch-min);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.googleButton:hover:not(:disabled) {
+  border-color: var(--color-text);
+  background-color: rgba(245, 240, 232, 0.06);
+}
+
+.googleButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.googleIcon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}

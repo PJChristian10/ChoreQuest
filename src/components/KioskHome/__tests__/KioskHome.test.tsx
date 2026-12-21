@@ -7,10 +7,14 @@ import { makePlayer, makePlayerWithPin, makeGameState, makeParentConfig } from "
 import { makePlayerWithAvatar } from "../../../test/fixtures.js";
 
 // Mock authService so we control verifyPlayerPin and verifyPin in tests
-vi.mock("../../../services/authService.js", () => ({
-  verifyPlayerPin: vi.fn().mockResolvedValue(false),
-  verifyPin: vi.fn().mockResolvedValue(false),
-}));
+vi.mock("../../../services/authService.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../services/authService.js")>();
+  return {
+    ...actual,
+    verifyPlayerPin: vi.fn().mockResolvedValue(false),
+    verifyPin: vi.fn().mockResolvedValue(false),
+  };
+});
 
 import { verifyPlayerPin, verifyPin } from "../../../services/authService.js";
 

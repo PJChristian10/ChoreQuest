@@ -6,8 +6,8 @@
 
 .claimButton {
   width: 100%;
-  background-color: #E8734A;
-  color: #F5F0E8;
+  background-color: var(--color-amber);
+  color: var(--color-text);
   font-family: var(--font-body);
   font-size: var(--text-base);
   font-weight: 700;
@@ -37,9 +37,9 @@
 }
 
 .awaitingText {
-  color: #E8734A;
+  color: var(--color-amber);
 }
 
 .completeText {
-  color: #7EC84A;
+  color: var(--color-green);
 }
