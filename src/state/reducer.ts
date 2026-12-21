@@ -4,6 +4,7 @@ import { redeemReward, fulfillRedemption } from "../services/rewardService.js";
 import { updateStreak } from "../services/streakService.js";
 import { resetWeekly } from "../services/leaderboardService.js";
 import { isSessionActive, recordPinAttempt } from "../services/authService.js";
+import { familyDay } from "../utils/familyTime.js";
 
 // ---------------------------------------------------------------------------
 // INITIAL_STATE
@@ -73,8 +74,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           weeklyCoins: player.weeklyCoins + quest.coinReward,
         };
 
-        // Update streak using the date derived from action.now
-        const activityDate = action.now.toISOString().slice(0, 10);
+        // Streak days follow the family's local calendar (US Eastern)
+        const activityDate = familyDay(action.now);
         const { player: finalPlayer } = updateStreak(playerWithWeeklyCoins, activityDate);
 
         return {

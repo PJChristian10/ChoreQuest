@@ -1,5 +1,6 @@
 import type { Quest, QuestClaim } from "../models/quest.js";
 import type { Player } from "../models/player.js";
+import { familyDay, familyWeekStart } from "../utils/familyTime.js";
 
 // ---------------------------------------------------------------------------
 // Level thresholds — index N corresponds to level N+1
@@ -67,19 +68,6 @@ function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-/** UTC "YYYY-MM-DD" — matches streakService / lastActivityDate. */
-function utcDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-/** UTC midnight of the Sunday that starts `date`'s week (matches RESET_WEEKLY). */
-function utcWeekStart(date: Date): number {
-  const midnight = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-  return midnight - date.getUTCDay() * MS_PER_DAY;
-}
-
 // ---------------------------------------------------------------------------
 // Claim period rules
 //
@@ -90,8 +78,9 @@ function utcWeekStart(date: Date): number {
 /**
  * Whether `claim` still counts for `quest` at `now`:
  * - pending claims always count (waiting on a parent)
- * - daily quests: approved/denied claims count on the same UTC day
- * - weekly quests: approved/denied claims count in the same Sunday-based week
+ * - daily quests: approved/denied claims count on the same family-local day
+ * - weekly quests: approved/denied claims count in the same Sunday-based local week
+ * (family-local = FAMILY_TIME_ZONE, US Eastern)
  * - one-time / bonus quests: approved/denied claims count forever
  */
 export function isClaimCurrent(claim: QuestClaim, quest: Quest, now: Date): boolean {
@@ -99,9 +88,9 @@ export function isClaimCurrent(claim: QuestClaim, quest: Quest, now: Date): bool
   const at = claim.resolvedAt ?? claim.claimedAt;
   switch (quest.recurrence) {
     case "daily":
-      return utcDay(at) === utcDay(now);
+      return familyDay(at) === familyDay(now);
     case "weekly":
-      return utcWeekStart(at) === utcWeekStart(now);
+      return familyWeekStart(at) === familyWeekStart(now);
     default:
       return true;
   }

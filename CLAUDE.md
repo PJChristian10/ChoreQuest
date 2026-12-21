@@ -53,6 +53,7 @@ src/
 ├── utils/
 │   ├── avatarUtils.ts         # AVATAR_OPTIONS, AvatarKey, getAvatarEmoji
 │   ├── playerUtils.ts
+│   ├── familyTime.ts          # FAMILY_TIME_ZONE (America/New_York), familyDay, familyWeekStart
 │   ├── questArtUtils.ts       # ART_DEFINITIONS, getQuestArtByKey
 │   └── questFilters.ts        # filterQuests, sortQuests, applyFiltersAndSort
 ├── styles/
@@ -113,7 +114,7 @@ Initial screen determined by: no players + no parentConfig → `"setup"`, no pla
 - `xp` / `lifetimeXP` — `xp` can decrease via future mechanics; `lifetimeXP` never decreases; drives `level`
 - `coins` / `lifetimeCoins` / `weeklyCoins` — weekly resets to 0 every Sunday via `RESET_WEEKLY`
 - `streak` / `longestStreak` — daily consecutive quest completions; "On a Roll" at streak ≥ 3
-- `lastActivityDate` — `"YYYY-MM-DD"` string (UTC), used for streak arithmetic
+- `lastActivityDate` — `"YYYY-MM-DD"` string in the family's time zone (US Eastern), used for streak arithmetic
 - `playerPin` — bcrypt hash (optional); absent = no PIN required for that player
 - `avatar` — key from `AVATAR_OPTIONS` (e.g. `"cat"`, `"dragon"`)
 - `level` — 1–10, calculated from `lifetimeXP` via `calculateLevel()` in `questService.ts`
@@ -140,8 +141,8 @@ A `Quest` has **no status field**. Progress lives on each child's `QuestClaim.st
 ```
 - `findActiveClaim(claims, quest, playerId, now)` / `isClaimCurrent` in `questService.ts` decide what counts "this period":
   - pending → always current
-  - `daily` → approved/denied claims count for the same **UTC day**
-  - `weekly` → same **Sunday-based UTC week** (matches `RESET_WEEKLY`)
+  - `daily` → approved/denied claims count for the same **Eastern-time day**
+  - `weekly` → same **Sunday-based Eastern-time week**
   - `one-time` / `bonus` → forever (and the quest is deactivated on approval)
 - `claimQuest` rejects if the player's current claim is pending or approved; a denied claim can be re-claimed
 - `approveQuest` / `denyQuest` require `claim.status === "pending"`
@@ -332,6 +333,7 @@ Use `getAvatarEmoji(key)` to render; falls back to `"👤"` for unknown keys. `A
 - **No `localStorage` access outside `state/localStorage.ts`**
 - **No `new Date()` in reducers or the services they call** — actions carry `now: Date` (`CLAIM_QUEST`, `APPROVE_QUEST`, `DENY_QUEST`, `REDEEM_REWARD`, `FULFILL_REDEMPTION`, `SET_PARENT_CONFIG`, `DELETE_PLAYER`, `RECORD_PIN_ATTEMPT`, …)
 - **No status field on `Quest`** — derive it from claims via `findActiveClaim`
+- **No UTC day math** (`toISOString().slice(0, 10)`, `getUTCDay`) for calendar days — days and weeks roll over at midnight US Eastern via `familyDay` / `familyWeekStart` in `utils/familyTime.ts`
 - **No direct `@supabase/supabase-js` imports** outside `lib/supabaseClient.ts`, `state/syncService.ts`, `services/authEmailService.ts`
 - **No mutation of GameState arrays** — always spread and replace
 - **No skipping the `isSessionActive` guard** on parent-privileged actions

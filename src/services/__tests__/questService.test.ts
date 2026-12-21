@@ -10,12 +10,12 @@ import {
 import type { QuestClaim } from "../../models/quest.js";
 import { makeQuest, makePlayer, makeClaim } from "../../test/fixtures.js";
 
-// Thursday 2026-03-19, 10:00 UTC
-const NOW = new Date("2026-03-19T10:00:00Z");
-const LATER_SAME_DAY = new Date("2026-03-19T22:00:00Z");
-const NEXT_DAY = new Date("2026-03-20T09:00:00Z");
-const SATURDAY = new Date("2026-03-21T12:00:00Z");
-const NEXT_SUNDAY = new Date("2026-03-22T00:30:00Z");
+// Periods follow US Eastern time (EDT, UTC-4, on these dates).
+const NOW = new Date("2026-03-19T14:00:00Z");             // Thu 10:00 ET
+const LATER_SAME_DAY = new Date("2026-03-20T00:30:00Z");  // Thu 20:30 ET (Fri in UTC)
+const NEXT_DAY = new Date("2026-03-20T13:00:00Z");        // Fri 09:00 ET
+const SATURDAY_NIGHT = new Date("2026-03-22T01:00:00Z");  // Sat 21:00 ET (Sun in UTC)
+const NEXT_SUNDAY = new Date("2026-03-22T05:00:00Z");     // Sun 01:00 ET
 
 // ---------------------------------------------------------------------------
 // calculateLevel — pure leveling function
@@ -189,17 +189,17 @@ describe("isClaimCurrent", () => {
     expect(isClaimCurrent(claim, makeQuest(), NOW)).toBe(true);
   });
 
-  it("daily: approved claim is current only on the same UTC day", () => {
+  it("daily: approved claim is current only on the same Eastern day", () => {
     const claim = makeClaim({ status: "approved", resolvedAt: NOW });
     const quest = makeQuest({ recurrence: "daily" });
     expect(isClaimCurrent(claim, quest, LATER_SAME_DAY)).toBe(true);
     expect(isClaimCurrent(claim, quest, NEXT_DAY)).toBe(false);
   });
 
-  it("weekly: approved claim is current until the next Sunday (UTC)", () => {
+  it("weekly: approved claim is current until the next Sunday (Eastern)", () => {
     const claim = makeClaim({ status: "approved", resolvedAt: NOW });
     const quest = makeQuest({ recurrence: "weekly" });
-    expect(isClaimCurrent(claim, quest, SATURDAY)).toBe(true);
+    expect(isClaimCurrent(claim, quest, SATURDAY_NIGHT)).toBe(true);
     expect(isClaimCurrent(claim, quest, NEXT_SUNDAY)).toBe(false);
   });
 

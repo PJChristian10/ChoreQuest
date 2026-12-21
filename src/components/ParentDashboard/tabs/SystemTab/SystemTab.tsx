@@ -5,6 +5,7 @@ import { saveState, loadFamilyId, clearAll } from "../../../../state/localStorag
 import { getSupabaseClient } from "../../../../lib/supabaseClient.js";
 import { generateSyncCode } from "../../../../services/syncCodeService.js";
 import type { GameState } from "../../../../state/types.js";
+import { familyDay } from "../../../../utils/familyTime.js";
 import styles from "./SystemTab.module.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -85,7 +86,7 @@ export function SystemTab(): React.JSX.Element {
 
   // ── Export ────────────────────────────────────────────────────────────────
   const handleExport = () => {
-    const date = new Date().toISOString().slice(0, 10);
+    const date = familyDay(new Date());
     const filename = `chorequest-backup-${date}.json`;
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
