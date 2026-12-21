@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
+import { makeQuest as fixtureQuest, makeClaim as fixtureClaim } from "../../test/fixtures.js";
 import {
   saveState,
   loadState,
@@ -142,7 +143,7 @@ describe("Date revival", () => {
 
   it("revives quests[].createdAt as Date objects", () => {
     const createdAt = new Date("2026-02-01T08:00:00.000Z");
-    const quest: Quest = {
+    const quest: Quest = fixtureQuest({
       id: "quest-1",
       title: "Wash Dishes",
       icon: "🍳",
@@ -150,10 +151,9 @@ describe("Date revival", () => {
       coinReward: 5,
       difficulty: 1,
       recurrence: "daily",
-      category: "Kitchen",
-      status: "available",
+      category: "kitchen",
       createdAt,
-    };
+    });
     const state = makeMinimalState({ quests: [quest] });
     saveState(state);
 
@@ -166,14 +166,13 @@ describe("Date revival", () => {
   it("revives claims[].claimedAt and claims[].resolvedAt as Date objects", () => {
     const claimedAt = new Date("2026-03-10T09:00:00.000Z");
     const resolvedAt = new Date("2026-03-10T10:00:00.000Z");
-    const claim: QuestClaim = {
+    const claim: QuestClaim = fixtureClaim({
       id: "claim-1",
       questId: "quest-1",
       playerId: "player-1",
       claimedAt,
-      voided: false,
       resolvedAt,
-    };
+    });
     const state = makeMinimalState({ claims: [claim] });
     saveState(state);
 
@@ -285,13 +284,12 @@ describe("Date revival", () => {
       streak: 3,
       badges: [{ id: "b1", name: "First", awardedAt: now }],
     };
-    const claim: QuestClaim = {
+    const claim: QuestClaim = fixtureClaim({
       id: "c1",
       questId: "q1",
       playerId: "p1",
       claimedAt: now,
-      voided: false,
-    };
+    });
     const state = makeMinimalState({ players: [player], claims: [claim] });
     saveState(state);
 

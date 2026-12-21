@@ -393,7 +393,7 @@ describe("SetupWizard", () => {
     await waitFor(() => screen.getByRole("heading", { name: /Add Players/i }));
 
     const backButtons = screen.getAllByRole("button", { name: /^Back$/i });
-    fireEvent.click(backButtons[0]);
+    fireEvent.click(backButtons[0]!);
     expect(screen.getByRole("heading", { name: /Parent PIN Set!/i })).toBeInTheDocument();
   });
 

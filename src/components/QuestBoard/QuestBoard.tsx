@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useGameState, useGameDispatch } from "../../state/GameContext.js";
 import { QuestCard } from "../QuestCard/index.js";
+import { findActiveClaim } from "../../services/questService.js";
 import { FilterSortBar } from "../FilterSortBar/FilterSortBar.js";
 import { PlayerHero } from "../PlayerHero/PlayerHero.js";
 import { PlayerSwitcher } from "../PlayerSwitcher/PlayerSwitcher.js";
@@ -85,11 +86,7 @@ export function QuestBoard({
       <div className={styles.questGrid}>
         <ul aria-label="Quest board" className={styles.questList}>
           {visibleQuests.map((q) => {
-            const activeClaim =
-              [...state.claims]
-                .filter((c) => c.questId === q.id && c.playerId === activePlayerId)
-                .sort((a, b) => (b.claimedAt as Date).getTime() - (a.claimedAt as Date).getTime())[0]
-              ?? null;
+            const activeClaim = findActiveClaim(state.claims, q, activePlayerId, new Date());
             return (
               <li key={q.id}>
                 <QuestCard
@@ -101,6 +98,7 @@ export function QuestBoard({
                       type: "CLAIM_QUEST",
                       questId: id,
                       playerId: activePlayerId,
+                      now: new Date(),
                     })
                   }
                 />

@@ -154,11 +154,11 @@ export function SystemTab(): React.JSX.Element {
 
   const isConfirmed = confirmText === "RESET";
 
-  const pendingPlayerCount = Array.isArray((pendingImport as Record<string, unknown> | null)?.["players"])
-    ? ((pendingImport as Record<string, unknown>)["players"] as unknown[]).length
+  const pendingPlayerCount = Array.isArray((pendingImport as unknown as Record<string, unknown> | null)?.["players"])
+    ? ((pendingImport as unknown as Record<string, unknown>)["players"] as unknown[]).length
     : 0;
-  const pendingQuestCount = Array.isArray((pendingImport as Record<string, unknown> | null)?.["quests"])
-    ? ((pendingImport as Record<string, unknown>)["quests"] as unknown[]).length
+  const pendingQuestCount = Array.isArray((pendingImport as unknown as Record<string, unknown> | null)?.["quests"])
+    ? ((pendingImport as unknown as Record<string, unknown>)["quests"] as unknown[]).length
     : 0;
 
   return (

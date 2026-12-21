@@ -37,9 +37,12 @@ function makeQuest(overrides: Partial<Quest> = {}): Quest {
     coinReward: 10,
     difficulty: 1,
     recurrence: "daily",
-    category: "Kitchen",
-    status: "available",
+    category: "kitchen",
+    artKey: "dishes",
+    description: "",
     isActive: true,
+    createdBy: "seed",
+    createdAt: new Date("2026-01-01T00:00:00Z"),
     ...overrides,
   };
 }
@@ -49,8 +52,12 @@ function makeClaim(overrides: Partial<QuestClaim> = {}): QuestClaim {
     id: "claim-1",
     questId: "quest-1",
     playerId: "player-1",
+    status: "pending",
     claimedAt: new Date("2026-03-18T10:00:00Z"),
-    voided: false,
+    resolvedAt: null,
+    resolvedBy: null,
+    xpAwarded: 0,
+    coinsAwarded: 0,
     ...overrides,
   };
 }
@@ -151,65 +158,55 @@ describe("LOAD_STATE", () => {
 // ---------------------------------------------------------------------------
 
 describe("CLAIM_QUEST", () => {
-  it("adds claim to state.claims and sets quest status to awaiting_approval", () => {
-    const player = makePlayer();
-    const quest = makeQuest();
-    const state = makeState({ players: [player], quests: [quest] });
+  const now = new Date("2026-03-18T12:00:00Z");
 
-    const result = gameReducer(state, {
-      type: "CLAIM_QUEST",
-      questId: "quest-1",
-      playerId: "player-1",
-    });
+  it("appends a pending claim and leaves the quest unchanged", () => {
+    const quest = makeQuest();
+    const state = makeState({ players: [makePlayer()], quests: [quest] });
+
+    const result = gameReducer(state, { type: "CLAIM_QUEST", questId: "quest-1", playerId: "player-1", now });
 
     expect(result.claims).toHaveLength(1);
     expect(result.claims[0]?.questId).toBe("quest-1");
     expect(result.claims[0]?.playerId).toBe("player-1");
-    expect(result.claims[0]?.voided).toBe(false);
-
-    const updatedQuest = result.quests.find((q) => q.id === "quest-1");
-    expect(updatedQuest?.status).toBe("awaiting_approval");
+    expect(result.claims[0]?.status).toBe("pending");
+    expect(result.claims[0]?.claimedAt).toBe(now);
+    expect(result.quests[0]).toBe(quest);
   });
 
   it("returns unchanged state if questId not found", () => {
-    const player = makePlayer();
-    const state = makeState({ players: [player] });
+    const state = makeState({ players: [makePlayer()] });
+    const result = gameReducer(state, { type: "CLAIM_QUEST", questId: "nonexistent-quest", playerId: "player-1", now });
+    expect(result).toBe(state);
+  });
 
-    const result = gameReducer(state, {
-      type: "CLAIM_QUEST",
-      questId: "nonexistent-quest",
-      playerId: "player-1",
-    });
-
+  it("returns unchanged state if playerId not found", () => {
+    const state = makeState({ quests: [makeQuest()] });
+    const result = gameReducer(state, { type: "CLAIM_QUEST", questId: "quest-1", playerId: "ghost", now });
     expect(result).toBe(state);
   });
 
   it("returns unchanged state if quest is not active (isActive === false)", () => {
-    const player = makePlayer();
-    const quest = makeQuest({ isActive: false });
-    const state = makeState({ players: [player], quests: [quest] });
-
-    const result = gameReducer(state, {
-      type: "CLAIM_QUEST",
-      questId: "quest-1",
-      playerId: "player-1",
-    });
-
+    const state = makeState({ players: [makePlayer()], quests: [makeQuest({ isActive: false })] });
+    const result = gameReducer(state, { type: "CLAIM_QUEST", questId: "quest-1", playerId: "player-1", now });
     expect(result).toBe(state);
   });
 
-  it("returns unchanged state if quest status is not available", () => {
-    const player = makePlayer();
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const state = makeState({ players: [player], quests: [quest] });
-
-    const result = gameReducer(state, {
-      type: "CLAIM_QUEST",
-      questId: "quest-1",
-      playerId: "player-1",
-    });
-
+  it("returns unchanged state if the player already has a pending claim", () => {
+    const state = makeState({ players: [makePlayer()], quests: [makeQuest()], claims: [makeClaim()] });
+    const result = gameReducer(state, { type: "CLAIM_QUEST", questId: "quest-1", playerId: "player-1", now });
     expect(result).toBe(state);
+  });
+
+  it("lets a second child claim a quest another child has pending", () => {
+    const state = makeState({
+      players: [makePlayer(), makePlayer({ id: "player-2", name: "Bob" })],
+      quests: [makeQuest()],
+      claims: [makeClaim()],
+    });
+    const result = gameReducer(state, { type: "CLAIM_QUEST", questId: "quest-1", playerId: "player-2", now });
+    expect(result.claims).toHaveLength(2);
+    expect(result.claims[1]?.playerId).toBe("player-2");
   });
 });
 
@@ -218,143 +215,72 @@ describe("CLAIM_QUEST", () => {
 // ---------------------------------------------------------------------------
 
 describe("APPROVE_QUEST", () => {
+  const now = new Date("2026-03-18T12:00:00Z");
+
+  function approve(questOverrides: Partial<Quest> = {}, playerOverrides: Partial<Player> = {}) {
+    const state = makeState({
+      players: [makePlayer(playerOverrides)],
+      quests: [makeQuest(questOverrides)],
+      claims: [makeClaim()],
+      parentSession: makeActiveSession(),
+    });
+    return gameReducer(state, { type: "APPROVE_QUEST", claimId: "claim-1", now });
+  }
+
   it("awards XP and coins to the claiming player", () => {
-    const player = makePlayer({ xp: 100, lifetimeXP: 100, coins: 50, lifetimeCoins: 60 });
-    const quest = makeQuest({ status: "awaiting_approval", xpReward: 15, coinReward: 10 });
-    const claim = makeClaim({ questId: "quest-1", playerId: "player-1" });
-    const state = makeState({ players: [player], quests: [quest], claims: [claim], parentSession: makeActiveSession() });
-    const now = new Date("2026-03-18T12:00:00Z");
-
-    const result = gameReducer(state, { type: "APPROVE_QUEST", claimId: "claim-1", now });
-
-    const updatedPlayer = result.players.find((p) => p.id === "player-1");
-    expect(updatedPlayer?.xp).toBe(115);
-    expect(updatedPlayer?.lifetimeXP).toBe(115);
-    expect(updatedPlayer?.coins).toBe(60);
-    expect(updatedPlayer?.lifetimeCoins).toBe(70);
+    const result = approve({ xpReward: 15, coinReward: 10 }, { xp: 100, lifetimeXP: 100, coins: 50, lifetimeCoins: 60 });
+    const p = result.players[0];
+    expect(p?.xp).toBe(115);
+    expect(p?.lifetimeXP).toBe(115);
+    expect(p?.coins).toBe(60);
+    expect(p?.lifetimeCoins).toBe(70);
   });
 
   it("increments player.weeklyCoins by quest.coinReward", () => {
-    const player = makePlayer({ weeklyCoins: 20, coins: 50 });
-    const quest = makeQuest({ status: "awaiting_approval", coinReward: 10 });
-    const claim = makeClaim();
-    const state = makeState({ players: [player], quests: [quest], claims: [claim], parentSession: makeActiveSession() });
-    const now = new Date("2026-03-18T12:00:00Z");
-
-    const result = gameReducer(state, { type: "APPROVE_QUEST", claimId: "claim-1", now });
-
-    const updatedPlayer = result.players.find((p) => p.id === "player-1");
-    expect(updatedPlayer?.weeklyCoins).toBe(30);
+    expect(approve({ coinReward: 10 }, { weeklyCoins: 20 }).players[0]?.weeklyCoins).toBe(30);
   });
 
   it("updates player streak via streakService", () => {
-    const player = makePlayer({ streak: 3, lastActivityDate: "2026-03-17" });
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const claim = makeClaim();
-    const state = makeState({ players: [player], quests: [quest], claims: [claim], parentSession: makeActiveSession() });
-    const now = new Date("2026-03-18T12:00:00Z");
-
-    const result = gameReducer(state, { type: "APPROVE_QUEST", claimId: "claim-1", now });
-
-    const updatedPlayer = result.players.find((p) => p.id === "player-1");
-    // lastActivityDate "2026-03-17" + 1 day = "2026-03-18" → streak should increment to 4
-    expect(updatedPlayer?.streak).toBe(4);
-    expect(updatedPlayer?.lastActivityDate).toBe("2026-03-18");
+    const p = approve({}, { streak: 3, lastActivityDate: "2026-03-17" }).players[0];
+    expect(p?.streak).toBe(4);
+    expect(p?.lastActivityDate).toBe("2026-03-18");
   });
 
-  it("marks claim with xpAwarded, coinsAwarded, resolvedAt snapshots", () => {
-    const player = makePlayer();
-    const quest = makeQuest({ status: "awaiting_approval", xpReward: 15, coinReward: 10 });
-    const claim = makeClaim();
-    const state = makeState({ players: [player], quests: [quest], claims: [claim], parentSession: makeActiveSession() });
-    const now = new Date("2026-03-18T12:00:00Z");
-
-    const result = gameReducer(state, { type: "APPROVE_QUEST", claimId: "claim-1", now });
-
-    const updatedClaim = result.claims.find((c) => c.id === "claim-1");
-    expect(updatedClaim?.xpAwarded).toBe(15);
-    expect(updatedClaim?.coinsAwarded).toBe(10);
-    expect(updatedClaim?.resolvedAt).toBeInstanceOf(Date);
+  it("marks claim approved with xpAwarded, coinsAwarded, resolvedAt snapshots", () => {
+    const c = approve({ xpReward: 15, coinReward: 10 }).claims[0];
+    expect(c?.status).toBe("approved");
+    expect(c?.xpAwarded).toBe(15);
+    expect(c?.coinsAwarded).toBe(10);
+    expect(c?.resolvedAt).toBe(now);
   });
 
-  it("resets daily quest back to status available after approval", () => {
-    const player = makePlayer();
-    const quest = makeQuest({ status: "awaiting_approval", recurrence: "daily" });
-    const claim = makeClaim();
-    const state = makeState({ players: [player], quests: [quest], claims: [claim], parentSession: makeActiveSession() });
-    const now = new Date("2026-03-18T12:00:00Z");
-
-    const result = gameReducer(state, { type: "APPROVE_QUEST", claimId: "claim-1", now });
-
-    const updatedQuest = result.quests.find((q) => q.id === "quest-1");
-    expect(updatedQuest?.status).toBe("available");
-    expect(updatedQuest?.isActive).toBe(true);
-  });
-
-  it("resets weekly quest back to status available after approval", () => {
-    const player = makePlayer();
-    const quest = makeQuest({ status: "awaiting_approval", recurrence: "weekly" });
-    const claim = makeClaim();
-    const state = makeState({ players: [player], quests: [quest], claims: [claim], parentSession: makeActiveSession() });
-    const now = new Date("2026-03-18T12:00:00Z");
-
-    const result = gameReducer(state, { type: "APPROVE_QUEST", claimId: "claim-1", now });
-
-    const updatedQuest = result.quests.find((q) => q.id === "quest-1");
-    expect(updatedQuest?.status).toBe("available");
-    expect(updatedQuest?.isActive).toBe(true);
+  it("keeps daily and weekly quests active after approval", () => {
+    expect(approve({ recurrence: "daily" }).quests[0]?.isActive).toBe(true);
+    expect(approve({ recurrence: "weekly" }).quests[0]?.isActive).toBe(true);
   });
 
   it("deactivates one-time quest after approval", () => {
-    const player = makePlayer();
-    const quest = makeQuest({ status: "awaiting_approval", recurrence: "one-time" });
-    const claim = makeClaim();
-    const state = makeState({ players: [player], quests: [quest], claims: [claim], parentSession: makeActiveSession() });
-    const now = new Date("2026-03-18T12:00:00Z");
-
-    const result = gameReducer(state, { type: "APPROVE_QUEST", claimId: "claim-1", now });
-
-    const updatedQuest = result.quests.find((q) => q.id === "quest-1");
-    expect(updatedQuest?.isActive).toBe(false);
+    expect(approve({ recurrence: "one-time" }).quests[0]?.isActive).toBe(false);
   });
 
   it("deactivates bonus quest after approval", () => {
-    const player = makePlayer();
-    const quest = makeQuest({ status: "awaiting_approval", recurrence: "bonus" });
-    const claim = makeClaim();
-    const state = makeState({ players: [player], quests: [quest], claims: [claim], parentSession: makeActiveSession() });
-    const now = new Date("2026-03-18T12:00:00Z");
-
-    const result = gameReducer(state, { type: "APPROVE_QUEST", claimId: "claim-1", now });
-
-    const updatedQuest = result.quests.find((q) => q.id === "quest-1");
-    expect(updatedQuest?.isActive).toBe(false);
+    expect(approve({ recurrence: "bonus" }).quests[0]?.isActive).toBe(false);
   });
 
   it("returns unchanged state if claimId not found", () => {
     const state = makeState({ parentSession: makeActiveSession() });
-
-    const result = gameReducer(state, {
-      type: "APPROVE_QUEST",
-      claimId: "nonexistent-claim",
-      now: new Date(),
-    });
-
+    const result = gameReducer(state, { type: "APPROVE_QUEST", claimId: "nonexistent-claim", now });
     expect(result).toBe(state);
   });
 
-  it("returns unchanged state if associated quest is not in awaiting_approval status", () => {
-    const player = makePlayer();
-    const quest = makeQuest({ status: "available" });
-    const claim = makeClaim();
-    const state = makeState({ players: [player], quests: [quest], claims: [claim], parentSession: makeActiveSession() });
-
-    const result = gameReducer(state, {
-      type: "APPROVE_QUEST",
-      claimId: "claim-1",
-      now: new Date(),
+  it("returns unchanged state if the claim is no longer pending", () => {
+    const state = makeState({
+      players: [makePlayer()],
+      quests: [makeQuest()],
+      claims: [makeClaim({ status: "approved", resolvedAt: now })],
+      parentSession: makeActiveSession(),
     });
-
+    const result = gameReducer(state, { type: "APPROVE_QUEST", claimId: "claim-1", now });
     expect(result).toBe(state);
   });
 });
@@ -364,24 +290,27 @@ describe("APPROVE_QUEST", () => {
 // ---------------------------------------------------------------------------
 
 describe("DENY_QUEST", () => {
-  it("sets claim.voided to true and quest.status to available", () => {
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const claim = makeClaim({ questId: "quest-1" });
-    const state = makeState({ quests: [quest], claims: [claim], parentSession: makeActiveSession() });
+  it("marks the claim denied and leaves the quest unchanged", () => {
+    const quest = makeQuest();
+    const now = new Date("2026-03-18T12:00:00Z");
+    const state = makeState({ quests: [quest], claims: [makeClaim()], parentSession: makeActiveSession() });
 
-    const result = gameReducer(state, { type: "DENY_QUEST", claimId: "claim-1", now: new Date() });
+    const result = gameReducer(state, { type: "DENY_QUEST", claimId: "claim-1", now });
 
-    const updatedClaim = result.claims.find((c) => c.id === "claim-1");
-    const updatedQuest = result.quests.find((q) => q.id === "quest-1");
-    expect(updatedClaim?.voided).toBe(true);
-    expect(updatedQuest?.status).toBe("available");
+    expect(result.claims[0]?.status).toBe("denied");
+    expect(result.claims[0]?.resolvedAt).toBe(now);
+    expect(result.quests[0]).toBe(quest);
   });
 
   it("returns unchanged state if claimId not found", () => {
     const state = makeState({ parentSession: makeActiveSession() });
-
     const result = gameReducer(state, { type: "DENY_QUEST", claimId: "nonexistent-claim", now: new Date() });
+    expect(result).toBe(state);
+  });
 
+  it("returns unchanged state if the claim is no longer pending", () => {
+    const state = makeState({ claims: [makeClaim({ status: "denied" })], parentSession: makeActiveSession() });
+    const result = gameReducer(state, { type: "DENY_QUEST", claimId: "claim-1", now: new Date() });
     expect(result).toBe(state);
   });
 });
@@ -391,6 +320,13 @@ describe("DENY_QUEST", () => {
 // ---------------------------------------------------------------------------
 
 describe("REDEEM_REWARD", () => {
+  it("stamps the redemption with action.now", () => {
+    const now = new Date("2026-03-18T15:30:00Z");
+    const state = makeState({ players: [makePlayer({ coins: 100 })], rewards: [makeReward({ coinCost: 50 })] });
+    const result = gameReducer(state, { type: "REDEEM_REWARD", rewardId: "reward-1", playerId: "player-1", now });
+    expect(result.redemptions[0]?.redeemedAt).toBe(now);
+  });
+
   it("deducts coinCost from player.coins and leaves lifetimeCoins unchanged", () => {
     const player = makePlayer({ coins: 100, lifetimeCoins: 150 });
     const reward = makeReward({ coinCost: 50, stock: -1 });
@@ -400,6 +336,7 @@ describe("REDEEM_REWARD", () => {
       type: "REDEEM_REWARD",
       rewardId: "reward-1",
       playerId: "player-1",
+      now: new Date(),
     });
 
     const updatedPlayer = result.players.find((p) => p.id === "player-1");
@@ -420,6 +357,7 @@ describe("REDEEM_REWARD", () => {
       type: "REDEEM_REWARD",
       rewardId: "reward-1",
       playerId: "player-1",
+      now: new Date(),
     });
     expect(resultUnlimited.rewards.find((r) => r.id === "reward-1")?.stock).toBe(-1);
 
@@ -431,6 +369,7 @@ describe("REDEEM_REWARD", () => {
       type: "REDEEM_REWARD",
       rewardId: "reward-2",
       playerId: "player-1",
+      now: new Date(),
     });
     expect(resultLimited.rewards.find((r) => r.id === "reward-2")?.stock).toBe(2);
   });
@@ -444,6 +383,7 @@ describe("REDEEM_REWARD", () => {
       type: "REDEEM_REWARD",
       rewardId: "reward-1",
       playerId: "player-1",
+      now: new Date(),
     });
 
     expect(result.redemptions).toHaveLength(1);
@@ -460,6 +400,7 @@ describe("REDEEM_REWARD", () => {
       type: "REDEEM_REWARD",
       rewardId: "nonexistent-reward",
       playerId: "player-1",
+      now: new Date(),
     });
 
     expect(result).toBe(state);
@@ -473,6 +414,7 @@ describe("REDEEM_REWARD", () => {
       type: "REDEEM_REWARD",
       rewardId: "reward-1",
       playerId: "nonexistent-player",
+      now: new Date(),
     });
 
     expect(result).toBe(state);
@@ -487,6 +429,7 @@ describe("REDEEM_REWARD", () => {
       type: "REDEEM_REWARD",
       rewardId: "reward-1",
       playerId: "player-1",
+      now: new Date(),
     });
 
     expect(result).toBe(state);
@@ -501,6 +444,7 @@ describe("REDEEM_REWARD", () => {
       type: "REDEEM_REWARD",
       rewardId: "reward-1",
       playerId: "player-1",
+      now: new Date(),
     });
 
     expect(result).toBe(state);

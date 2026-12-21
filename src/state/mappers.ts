@@ -64,7 +64,7 @@ export function rowToPlayer(row: PlayerRow): Player {
   return {
     id: row.id,
     name: row.name,
-    avatar: row.avatar ?? undefined,
+    ...(row.avatar != null ? { avatar: row.avatar } : {}),
     xp: row.xp,
     lifetimeXP: row.lifetime_xp,
     coins: row.coins,
@@ -73,8 +73,8 @@ export function rowToPlayer(row: PlayerRow): Player {
     level: row.level,
     streak: row.streak,
     longestStreak: row.longest_streak,
-    lastActivityDate: row.last_activity_date ?? undefined,
-    playerPin: row.player_pin ?? undefined,
+    ...(row.last_activity_date != null ? { lastActivityDate: row.last_activity_date } : {}),
+    ...(row.player_pin != null ? { playerPin: row.player_pin } : {}),
     badges,
   };
 }
@@ -240,7 +240,7 @@ export function rowToReward(row: RewardRow): Reward {
     stock: row.stock,
     isActive: row.is_active,
     category: row.category as Reward["category"],
-    expiresAt: row.expires_at ? toDate(row.expires_at) : undefined,
+    ...(row.expires_at ? { expiresAt: toDate(row.expires_at) } : {}),
   };
 }
 
@@ -282,7 +282,7 @@ export function rowToRedemption(row: RewardRedemptionRow): RewardRedemption {
     playerId: row.player_id,
     status: row.status as RewardRedemption["status"],
     redeemedAt: toDate(row.redeemed_at),
-    fulfilledAt: row.fulfilled_at ? toDate(row.fulfilled_at) : undefined,
+    ...(row.fulfilled_at ? { fulfilledAt: toDate(row.fulfilled_at) } : {}),
   };
 }
 
@@ -320,7 +320,7 @@ export function rowToParentConfig(row: ParentConfigRow): ParentConfig {
   return {
     hashedPin: row.hashed_pin,
     failedAttempts: row.failed_attempts,
-    lockedUntil: row.locked_until ? toDate(row.locked_until) : undefined,
+    ...(row.locked_until ? { lockedUntil: toDate(row.locked_until) } : {}),
   };
 }
 

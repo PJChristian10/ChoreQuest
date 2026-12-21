@@ -29,8 +29,10 @@ function makePlayer(overrides: Partial<Player> = {}): Player {
     lifetimeXP: 100,
     coins: 200,
     lifetimeCoins: 500,
+    weeklyCoins: 0,
     level: 2,
     streak: 3,
+    longestStreak: 3,
     badges: [],
     ...overrides,
   };

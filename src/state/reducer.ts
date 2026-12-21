@@ -42,12 +42,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (player === undefined) return state;
 
       try {
-        const { quest: updatedQuest, claim } = claimQuest(quest, player);
-        return {
-          ...state,
-          quests: state.quests.map((q) => (q.id === action.questId ? updatedQuest : q)),
-          claims: [...state.claims, claim],
-        };
+        const { claim } = claimQuest(quest, player, state.claims, action.now);
+        return { ...state, claims: [...state.claims, claim] };
       } catch {
         return state;
       }
@@ -64,14 +60,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const quest = state.quests.find((q) => q.id === claim.questId);
       if (quest === undefined) return state;
 
-      if (quest.status !== "awaiting_approval") return state;
-
       const player = state.players.find((p) => p.id === claim.playerId);
       if (player === undefined) return state;
 
       try {
         const { player: approvedPlayer, quest: approvedQuest, claim: updatedClaim } =
-          approveQuest(claim, quest, player);
+          approveQuest(claim, quest, player, action.now);
 
         // questService doesn't update weeklyCoins — we add it here
         const playerWithWeeklyCoins = {
@@ -83,16 +77,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         const activityDate = action.now.toISOString().slice(0, 10);
         const { player: finalPlayer } = updateStreak(playerWithWeeklyCoins, activityDate);
 
-        // Determine final quest state based on recurrence
-        const finalQuest =
-          approvedQuest.recurrence === "daily" || approvedQuest.recurrence === "weekly"
-            ? { ...approvedQuest, status: "available" as const }
-            : { ...approvedQuest, isActive: false };
-
         return {
           ...state,
           players: state.players.map((p) => (p.id === finalPlayer.id ? finalPlayer : p)),
-          quests: state.quests.map((q) => (q.id === finalQuest.id ? finalQuest : q)),
+          quests: state.quests.map((q) => (q.id === approvedQuest.id ? approvedQuest : q)),
           claims: state.claims.map((c) => (c.id === updatedClaim.id ? updatedClaim : c)),
         };
       } catch {
@@ -108,14 +96,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const claim = state.claims.find((c) => c.id === action.claimId);
       if (claim === undefined) return state;
 
-      const quest = state.quests.find((q) => q.id === claim.questId);
-      if (quest === undefined) return state;
-
       try {
-        const { quest: updatedQuest, claim: updatedClaim } = denyQuest(claim, quest);
+        const { claim: updatedClaim } = denyQuest(claim, action.now);
         return {
           ...state,
-          quests: state.quests.map((q) => (q.id === updatedQuest.id ? updatedQuest : q)),
           claims: state.claims.map((c) => (c.id === updatedClaim.id ? updatedClaim : c)),
         };
       } catch {
@@ -135,7 +119,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
       try {
         const { player: updatedPlayer, reward: updatedReward, redemption } =
-          redeemReward(reward, player);
+          redeemReward(reward, player, action.now);
         return {
           ...state,
           players: state.players.map((p) => (p.id === updatedPlayer.id ? updatedPlayer : p)),
@@ -158,7 +142,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (redemption.status === "fulfilled") return state;
 
       try {
-        const { redemption: updatedRedemption } = fulfillRedemption(redemption);
+        const { redemption: updatedRedemption } = fulfillRedemption(redemption, action.now);
         return {
           ...state,
           redemptions: state.redemptions.map((r) =>

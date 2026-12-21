@@ -30,7 +30,7 @@ export function ParentDashboard({ onExit }: ParentDashboardProps): React.JSX.Ele
     }
   }); // run on every render to catch real-time expiry
 
-  const pendingCount = state.quests.filter((q) => q.status === "awaiting_approval").length;
+  const pendingCount = state.claims.filter((c) => c.status === "pending").length;
 
   const tabs: Array<{ id: TabId; label: string }> = [
     { id: "approvals", label: "Pending Approvals" },

@@ -25,7 +25,7 @@ describe("APPROVE_QUEST — gap branches", () => {
     // Quest exists and is awaiting_approval, claim exists, but no players in state
     const state = makeGameState({
       players: [],
-      quests: [makeQuest({ status: "awaiting_approval" })],
+      quests: [makeQuest()],
       claims: [makeClaim({ questId: "quest-1", playerId: "player-1" })],
       parentSession: makeActiveSession(),
     });
@@ -51,7 +51,6 @@ describe("APPROVE_QUEST — gap branches", () => {
     });
     const quest = makeQuest({
       recurrence: "bonus",
-      status: "awaiting_approval",
       xpReward: 10,
       coinReward: 5,
     });
@@ -95,12 +94,12 @@ describe("FULFILL_REDEMPTION — gap branches", () => {
 });
 
 describe("DENY_QUEST — gap branches", () => {
-  it("returns unchanged state when the service throws (quest not in awaiting_approval)", () => {
-    // Quest status is 'available' (not 'awaiting_approval') → denyQuest throws → catch returns state
+  it("returns unchanged state when the service throws (claim already resolved)", () => {
+    // Claim is already denied → denyQuest throws → catch returns state
     const state = makeGameState({
       players: [makePlayer()],
-      quests: [makeQuest({ status: "available" })],
-      claims: [makeClaim({ questId: "quest-1", voided: false })],
+      quests: [makeQuest()],
+      claims: [makeClaim({ questId: "quest-1", status: "denied" })],
       parentSession: makeActiveSession(),
     });
 
@@ -111,9 +110,9 @@ describe("DENY_QUEST — gap branches", () => {
     });
 
     expect(result).toBe(state);
-    expect(result.quests[0]?.status).toBe("available");
-    expect(result.claims[0]?.voided).toBe(false);
+    expect(result.claims[0]?.status).toBe("denied");
   });
+
 });
 
 describe("INITIAL_STATE — imported from shared fixtures", () => {

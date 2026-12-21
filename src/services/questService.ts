@@ -25,19 +25,18 @@ const MAX_LEVEL = LEVEL_XP_THRESHOLDS.length;
 // ---------------------------------------------------------------------------
 
 export interface ClaimQuestResult {
-  readonly quest: Quest;
   readonly claim: QuestClaim;
 }
 
 export interface ApproveQuestResult {
   readonly player: Player;
+  /** One-time and bonus quests come back with isActive: false. */
   readonly quest: Quest;
   /** Updated claim with xpAwarded, coinsAwarded, and resolvedAt snapshots. (PRD §7.1) */
   readonly claim: QuestClaim;
 }
 
 export interface DenyQuestResult {
-  readonly quest: Quest;
   readonly claim: QuestClaim;
 }
 
@@ -68,35 +67,100 @@ function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** UTC "YYYY-MM-DD" — matches streakService / lastActivityDate. */
+function utcDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/** UTC midnight of the Sunday that starts `date`'s week (matches RESET_WEEKLY). */
+function utcWeekStart(date: Date): number {
+  const midnight = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+  return midnight - date.getUTCDay() * MS_PER_DAY;
+}
+
+// ---------------------------------------------------------------------------
+// Claim period rules
+//
+// Quest progress is tracked per player through QuestClaim.status — a Quest has
+// no status of its own, so several children can work on the same quest.
+// ---------------------------------------------------------------------------
+
+/**
+ * Whether `claim` still counts for `quest` at `now`:
+ * - pending claims always count (waiting on a parent)
+ * - daily quests: approved/denied claims count on the same UTC day
+ * - weekly quests: approved/denied claims count in the same Sunday-based week
+ * - one-time / bonus quests: approved/denied claims count forever
+ */
+export function isClaimCurrent(claim: QuestClaim, quest: Quest, now: Date): boolean {
+  if (claim.status === "pending") return true;
+  const at = claim.resolvedAt ?? claim.claimedAt;
+  switch (quest.recurrence) {
+    case "daily":
+      return utcDay(at) === utcDay(now);
+    case "weekly":
+      return utcWeekStart(at) === utcWeekStart(now);
+    default:
+      return true;
+  }
+}
+
+/**
+ * The most recent claim by `playerId` on `quest` that is still current at
+ * `now`, or null. Drives the card status on the Quest Board.
+ */
+export function findActiveClaim(
+  claims: readonly QuestClaim[],
+  quest: Quest,
+  playerId: string,
+  now: Date
+): QuestClaim | null {
+  let latest: QuestClaim | null = null;
+  for (const c of claims) {
+    if (c.questId !== quest.id || c.playerId !== playerId) continue;
+    if (latest === null || c.claimedAt.getTime() > latest.claimedAt.getTime()) latest = c;
+  }
+  return latest !== null && isClaimCurrent(latest, quest, now) ? latest : null;
+}
+
 // ---------------------------------------------------------------------------
 // claimQuest
 // ---------------------------------------------------------------------------
 
-export function claimQuest(quest: Quest, player: Player): ClaimQuestResult {
+export function claimQuest(
+  quest: Quest,
+  player: Player,
+  claims: readonly QuestClaim[],
+  now: Date
+): ClaimQuestResult {
   if (quest.isActive === false) {
     throw new Error(
       `Quest "${quest.id}" cannot be claimed: quest is not active.`
     );
   }
 
-  if (quest.status !== "available") {
+  const active = findActiveClaim(claims, quest, player.id, now);
+  if (active !== null && active.status !== "denied") {
     throw new Error(
-      `Quest "${quest.id}" cannot be claimed: current status is "${quest.status}". Only "available" quests can be claimed.`
+      `Quest "${quest.id}" cannot be claimed by player "${player.id}": existing claim "${active.id}" is ${active.status}.`
     );
   }
-
-  const updatedQuest: Quest = { ...quest, status: "awaiting_approval" };
 
   const claim: QuestClaim = {
     id: generateId(),
     questId: quest.id,
     playerId: player.id,
     status: "pending",
-    claimedAt: new Date(),
-    voided: false,
+    claimedAt: now,
+    resolvedAt: null,
+    resolvedBy: null,
+    xpAwarded: 0,
+    coinsAwarded: 0,
   };
 
-  return { quest: updatedQuest, claim };
+  return { claim };
 }
 
 // ---------------------------------------------------------------------------
@@ -106,17 +170,12 @@ export function claimQuest(quest: Quest, player: Player): ClaimQuestResult {
 export function approveQuest(
   claim: QuestClaim,
   quest: Quest,
-  player: Player
+  player: Player,
+  now: Date
 ): ApproveQuestResult {
-  if (claim.voided) {
+  if (claim.status !== "pending") {
     throw new Error(
-      `Claim "${claim.id}" is voided and cannot be approved.`
-    );
-  }
-
-  if (quest.status !== "awaiting_approval") {
-    throw new Error(
-      `Quest "${quest.id}" cannot be approved: current status is "${quest.status}". Only "awaiting_approval" quests can be approved.`
+      `Claim "${claim.id}" cannot be approved: current status is "${claim.status}". Only "pending" claims can be approved.`
     );
   }
 
@@ -133,29 +192,27 @@ export function approveQuest(
   }
 
   const newXp = player.xp + quest.xpReward;
-  const newCoins = player.coins + quest.coinReward;
-  const newLifetimeCoins = player.lifetimeCoins + quest.coinReward;
   const newLifetimeXP = player.lifetimeXP + quest.xpReward;
-  const newLevel = calculateLevel(newXp);
 
   const updatedPlayer: Player = {
     ...player,
     xp: newXp,
     lifetimeXP: newLifetimeXP,
-    coins: newCoins,
-    lifetimeCoins: newLifetimeCoins,
-    level: newLevel,
+    coins: player.coins + quest.coinReward,
+    lifetimeCoins: player.lifetimeCoins + quest.coinReward,
+    // Level is driven by lifetimeXP, which never decreases.
+    level: calculateLevel(newLifetimeXP),
   };
 
-  const updatedQuest: Quest = { ...quest, status: "approved" };
+  const isRecurring = quest.recurrence === "daily" || quest.recurrence === "weekly";
+  const updatedQuest: Quest = isRecurring ? quest : { ...quest, isActive: false };
 
-  const resolvedAt = new Date();
   const updatedClaim: QuestClaim = {
     ...claim,
     status: "approved",
     xpAwarded: quest.xpReward,
     coinsAwarded: quest.coinReward,
-    resolvedAt,
+    resolvedAt: now,
   };
 
   return { player: updatedPlayer, quest: updatedQuest, claim: updatedClaim };
@@ -165,27 +222,12 @@ export function approveQuest(
 // denyQuest
 // ---------------------------------------------------------------------------
 
-export function denyQuest(claim: QuestClaim, quest: Quest): DenyQuestResult {
-  if (claim.voided) {
+export function denyQuest(claim: QuestClaim, now: Date): DenyQuestResult {
+  if (claim.status !== "pending") {
     throw new Error(
-      `Claim "${claim.id}" is already voided and cannot be denied again.`
+      `Claim "${claim.id}" cannot be denied: current status is "${claim.status}". Only "pending" claims can be denied.`
     );
   }
 
-  if (quest.status !== "awaiting_approval") {
-    throw new Error(
-      `Quest "${quest.id}" cannot be denied: current status is "${quest.status}". Only "awaiting_approval" quests can be denied.`
-    );
-  }
-
-  if (claim.questId !== quest.id) {
-    throw new Error(
-      `Claim "${claim.id}" references quest "${claim.questId}" but the provided quest id is "${quest.id}".`
-    );
-  }
-
-  const updatedQuest: Quest = { ...quest, status: "available" };
-  const updatedClaim: QuestClaim = { ...claim, status: "denied", voided: true, resolvedAt: new Date() };
-
-  return { quest: updatedQuest, claim: updatedClaim };
+  return { claim: { ...claim, status: "denied", resolvedAt: now } };
 }

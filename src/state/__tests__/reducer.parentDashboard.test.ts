@@ -4,6 +4,7 @@ import {
   makeGameState,
   makePlayer,
   makeQuest,
+  makeClaim,
   makeReward,
   makeActiveSession,
 } from "../../test/fixtures.js";
@@ -183,8 +184,8 @@ describe("reducer — DELETE_PLAYER", () => {
     const state = makeGameState({
       players: [p1],
       claims: [
-        { id: "c1", questId: "q1", playerId: "p1", claimedAt: new Date(), status: "pending" },
-        { id: "c2", questId: "q2", playerId: "p2", claimedAt: new Date(), status: "pending" },
+        makeClaim({ id: "c1", questId: "q1", playerId: "p1", claimedAt: new Date(), status: "pending" }),
+        makeClaim({ id: "c2", questId: "q2", playerId: "p2", claimedAt: new Date(), status: "pending" }),
       ],
       parentSession: makeActiveSession(),
     });

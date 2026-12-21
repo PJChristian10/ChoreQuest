@@ -34,7 +34,6 @@ function makePendingState() {
     title: "Wash Dishes",
     xpReward: 20,
     coinReward: 10,
-    status: "awaiting_approval",
   });
   const claim = makeClaim({ id: "c1", questId: "q1", playerId: "p1" });
   return makeGameState({
@@ -119,7 +118,6 @@ describe("PendingApprovalsTab", () => {
     const quest = makeQuest({
       id: "q1",
       title: "Wash Dishes",
-      status: "awaiting_approval",
     });
     const claim = makeClaim({ id: "c1", questId: "q1", playerId: "p1" });
     const state = makeGameState({
@@ -142,7 +140,6 @@ describe("PendingApprovalsTab", () => {
     const quest = makeQuest({
       id: "q1",
       title: "Wash Dishes",
-      status: "awaiting_approval",
     });
     const claim = makeClaim({ id: "c1", questId: "q1", playerId: "p1" });
     const state = makeGameState({

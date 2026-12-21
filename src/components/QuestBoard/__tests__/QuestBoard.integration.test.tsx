@@ -27,7 +27,7 @@ describe("QuestBoard — integration tests", () => {
     const user = userEvent.setup();
     const state = makeGameState({
       players: [makePlayer({ id: "player-1" })],
-      quests: [makeQuest({ id: "quest-1", status: "available" })],
+      quests: [makeQuest({ id: "quest-1" })],
     });
 
     renderBoard("player-1", state);
@@ -53,7 +53,7 @@ describe("QuestBoard — integration tests", () => {
         // pending claim → shows "Awaiting Approval"
         { ...makeClaim(), id: "claim-b", questId: "q2", playerId: "player-1", status: "pending" as const },
         // approved claim → shows "Complete"
-        { ...makeClaim(), id: "claim-c", questId: "q3", playerId: "player-1", status: "approved" as const },
+        { ...makeClaim(), id: "claim-c", questId: "q3", playerId: "player-1", status: "approved" as const, claimedAt: new Date(), resolvedAt: new Date() },
       ],
     });
 
@@ -84,15 +84,15 @@ describe("QuestBoard — integration tests", () => {
     const state = makeGameState({
       players: [makePlayer({ id: "player-1" })],
       quests: [
-        makeQuest({ id: "q-k", title: "Kitchen Quest", category: "Kitchen" }),
-        makeQuest({ id: "q-p", title: "Pets Quest", category: "Pets" }),
+        makeQuest({ id: "q-k", title: "Kitchen Quest", category: "kitchen" }),
+        makeQuest({ id: "q-p", title: "Pets Quest", category: "pets" }),
       ],
     });
 
     renderBoard("player-1", state);
 
     const categorySelect = screen.getByLabelText("Category");
-    await user.selectOptions(categorySelect, "Kitchen");
+    await user.selectOptions(categorySelect, "kitchen");
 
     expect(screen.getByText("Kitchen Quest")).toBeDefined();
     expect(screen.queryByText("Pets Quest")).toBeNull();
@@ -126,16 +126,16 @@ describe("QuestBoard — integration tests", () => {
     const state = makeGameState({
       players: [makePlayer({ id: "player-1" })],
       quests: [
-        makeQuest({ id: "q1", title: "Kitchen Low", category: "Kitchen", xpReward: 15 }),
-        makeQuest({ id: "q2", title: "Kitchen High", category: "Kitchen", xpReward: 40 }),
-        makeQuest({ id: "q3", title: "Pets Quest", category: "Pets", xpReward: 25 }),
+        makeQuest({ id: "q1", title: "Kitchen Low", category: "kitchen", xpReward: 15 }),
+        makeQuest({ id: "q2", title: "Kitchen High", category: "kitchen", xpReward: 40 }),
+        makeQuest({ id: "q3", title: "Pets Quest", category: "pets", xpReward: 25 }),
       ],
     });
 
     renderBoard("player-1", state);
 
     const categorySelect = screen.getByLabelText("Category");
-    await user.selectOptions(categorySelect, "Kitchen");
+    await user.selectOptions(categorySelect, "kitchen");
 
     const sortSelect = screen.getByLabelText("Sort by");
     await user.selectOptions(sortSelect, "xp-desc");

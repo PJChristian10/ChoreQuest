@@ -48,7 +48,7 @@ function stateWithActiveSession() {
 describe("reducer session guard — APPROVE_QUEST", () => {
   it("returns unchanged state when parentSession is null", () => {
     const player = makePlayer({ id: "p1" });
-    const quest = makeQuest({ id: "q1", status: "awaiting_approval" });
+    const quest = makeQuest({ id: "q1" });
     const claim = makeClaim({ id: "c1", questId: "q1", playerId: "p1" });
     const state = {
       ...stateWithNoSession(),
@@ -68,7 +68,7 @@ describe("reducer session guard — APPROVE_QUEST", () => {
 
   it("returns unchanged state when parentSession is expired", () => {
     const player = makePlayer({ id: "p1" });
-    const quest = makeQuest({ id: "q1", status: "awaiting_approval" });
+    const quest = makeQuest({ id: "q1" });
     const claim = makeClaim({ id: "c1", questId: "q1", playerId: "p1" });
     const state = {
       ...stateWithExpiredSession(),
@@ -88,7 +88,7 @@ describe("reducer session guard — APPROVE_QUEST", () => {
 
   it("executes normally when parentSession is active", () => {
     const player = makePlayer({ id: "p1" });
-    const quest = makeQuest({ id: "q1", status: "awaiting_approval" });
+    const quest = makeQuest({ id: "q1" });
     const claim = makeClaim({ id: "c1", questId: "q1", playerId: "p1" });
     const state = {
       ...stateWithActiveSession(),
@@ -117,7 +117,7 @@ describe("reducer session guard — APPROVE_QUEST", () => {
 
 describe("reducer session guard — DENY_QUEST", () => {
   it("returns unchanged state when parentSession is null", () => {
-    const quest = makeQuest({ id: "q1", status: "awaiting_approval" });
+    const quest = makeQuest({ id: "q1" });
     const claim = makeClaim({ id: "c1", questId: "q1", playerId: "p1" });
     const state = {
       ...stateWithNoSession(),
@@ -135,7 +135,7 @@ describe("reducer session guard — DENY_QUEST", () => {
   });
 
   it("returns unchanged state when parentSession is expired", () => {
-    const quest = makeQuest({ id: "q1", status: "awaiting_approval" });
+    const quest = makeQuest({ id: "q1" });
     const claim = makeClaim({ id: "c1", questId: "q1", playerId: "p1" });
     const state = {
       ...stateWithExpiredSession(),
@@ -153,7 +153,7 @@ describe("reducer session guard — DENY_QUEST", () => {
   });
 
   it("executes normally when parentSession is active", () => {
-    const quest = makeQuest({ id: "q1", status: "awaiting_approval" });
+    const quest = makeQuest({ id: "q1" });
     const claim = makeClaim({ id: "c1", questId: "q1", playerId: "p1" });
     const state = {
       ...stateWithActiveSession(),
@@ -167,10 +167,9 @@ describe("reducer session guard — DENY_QUEST", () => {
       now: NOW,
     });
 
-    // Should have changed (quest denied)
+    // Should have changed (claim denied)
     expect(result).not.toBe(state);
-    const resultQuest = result.quests.find((q) => q.id === "q1");
-    expect(resultQuest?.status).toBe("available");
+    expect(result.claims.find((c) => c.id === "c1")?.status).toBe("denied");
   });
 });
 
@@ -313,7 +312,7 @@ describe("reducer session guard — exact SESSION_TIMEOUT_MS boundary", () => {
       ...makeGameState({
         parentSession: makeActiveSession({ createdAt: lastActivityAt, lastActivityAt }),
       }),
-      quests: [makeQuest({ id: "q1", status: "awaiting_approval" })],
+      quests: [makeQuest({ id: "q1" })],
       claims: [makeClaim({ id: "c1", questId: "q1", playerId: "p1" })],
     };
 
@@ -328,7 +327,7 @@ describe("reducer session guard — exact SESSION_TIMEOUT_MS boundary", () => {
       ...makeGameState({
         parentSession: makeActiveSession({ createdAt: lastActivityAt, lastActivityAt }),
       }),
-      quests: [makeQuest({ id: "q1", status: "awaiting_approval" })],
+      quests: [makeQuest({ id: "q1" })],
       claims: [makeClaim({ id: "c1", questId: "q1", playerId: "p1" })],
     };
 

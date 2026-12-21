@@ -14,10 +14,10 @@ function makePlayer(overrides: Partial<Player> = {}): Player {
     lifetimeXP: 0,
     coins: 0,
     lifetimeCoins: 0,
+    weeklyCoins: 0,
     level: 1,
     streak: 0,
     longestStreak: 0,
-    lastActivityDate: undefined,
     badges: [],
     ...overrides,
   };
@@ -59,7 +59,7 @@ describe("isOnARoll", () => {
 // ---------------------------------------------------------------------------
 
 describe("updateStreak — first activity (no prior lastActivityDate)", () => {
-  const player = makePlayer({ streak: 0, longestStreak: 0, lastActivityDate: undefined });
+  const player = makePlayer({ streak: 0, longestStreak: 0 });
 
   // Test 6
   it("streak becomes 1 when player has no lastActivityDate", () => {

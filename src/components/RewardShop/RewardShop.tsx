@@ -52,6 +52,7 @@ export function RewardShop({
         type: "REDEEM_REWARD",
         rewardId: selectedRewardId,
         playerId: activePlayerId,
+        now: new Date(),
       });
       setSelectedRewardId(null);
       setShowSuccess(true);

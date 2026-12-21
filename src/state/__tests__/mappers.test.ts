@@ -41,7 +41,8 @@ describe("Player mapper", () => {
   });
 
   it("maps null/absent optional row fields to undefined on the model", () => {
-    const row = playerToRow(makePlayer({ avatar: undefined, playerPin: undefined, lastActivityDate: undefined }), FAMILY_ID);
+    const { avatar: _a, playerPin: _p, lastActivityDate: _l, ...bare } = makePlayer();
+    const row = playerToRow(bare, FAMILY_ID);
     expect(row.avatar).toBeNull();
     expect(row.player_pin).toBeNull();
     expect(row.last_activity_date).toBeNull();

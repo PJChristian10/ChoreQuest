@@ -46,12 +46,12 @@ export async function signInWithGoogle(): Promise<void> {
   const client = getSupabaseClient();
   if (!client) throw new Error("Supabase is not configured");
 
-  const redirectTo =
-    typeof window !== "undefined" ? window.location.origin : undefined;
+  const options =
+    typeof window !== "undefined" ? { redirectTo: window.location.origin } : {};
 
   const { error } = await client.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo },
+    options,
   });
 
   if (error) throw new Error(`Failed to sign in with Google: ${error.message}`);

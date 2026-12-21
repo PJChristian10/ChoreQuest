@@ -23,10 +23,10 @@ export interface GameState {
 
 export type GameAction =
   | { readonly type: "LOAD_STATE"; readonly payload: GameState }
-  | { readonly type: "CLAIM_QUEST"; readonly questId: string; readonly playerId: string }
+  | { readonly type: "CLAIM_QUEST"; readonly questId: string; readonly playerId: string; readonly now: Date }
   | { readonly type: "APPROVE_QUEST"; readonly claimId: string; readonly now: Date }
   | { readonly type: "DENY_QUEST"; readonly claimId: string; readonly now: Date }
-  | { readonly type: "REDEEM_REWARD"; readonly rewardId: string; readonly playerId: string }
+  | { readonly type: "REDEEM_REWARD"; readonly rewardId: string; readonly playerId: string; readonly now: Date }
   | { readonly type: "FULFILL_REDEMPTION"; readonly redemptionId: string; readonly now: Date }
   | { readonly type: "RESET_WEEKLY"; readonly bonusAmount: number }
   | { readonly type: "SET_PARENT_SESSION"; readonly session: ParentSession | null }

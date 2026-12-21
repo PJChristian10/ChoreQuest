@@ -38,7 +38,7 @@ describe("AddPlayerForm", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Add Player" }));
     await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(1));
-    expect(onAdd.mock.calls[0][0]).toMatchObject({ name: "Sam" });
+    expect(onAdd.mock.calls[0]![0]).toMatchObject({ name: "Sam" });
   });
 
   it("new player starts with zero xp, coins, streak, level 1", async () => {
@@ -49,7 +49,7 @@ describe("AddPlayerForm", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Add Player" }));
     await waitFor(() => expect(onAdd).toHaveBeenCalled());
-    const player = onAdd.mock.calls[0][0];
+    const player = onAdd.mock.calls[0]![0];
     expect(player.xp).toBe(0);
     expect(player.coins).toBe(0);
     expect(player.streak).toBe(0);

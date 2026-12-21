@@ -21,7 +21,7 @@ describe("PlayerCard", () => {
   });
 
   it("renders default avatar emoji when no avatar set", () => {
-    const player = makePlayer({ avatar: undefined });
+    const { avatar: _avatar, ...player } = makePlayer();
     render(<PlayerCard player={player} onSelect={vi.fn()} />);
     expect(screen.getByText("👤")).toBeInTheDocument();
   });

@@ -224,7 +224,7 @@ describe("syncAction", () => {
     const claim = makeClaim({ id: "c1", questId: "q1" });
 
     await syncAction(
-      { type: "CLAIM_QUEST", questId: "q1", playerId: "p1" },
+      { type: "CLAIM_QUEST", questId: "q1", playerId: "p1", now: new Date() },
       makeGameState({ quests: [quest], claims: [claim] }),
       FAMILY_ID
     );
@@ -328,7 +328,7 @@ describe("syncAction", () => {
     const redemption = makeRedemption({ id: "red1", rewardId: "r1", playerId: "p1" });
 
     await syncAction(
-      { type: "REDEEM_REWARD", rewardId: "r1", playerId: "p1" },
+      { type: "REDEEM_REWARD", rewardId: "r1", playerId: "p1", now: new Date() },
       makeGameState({ players: [player], rewards: [reward], redemptions: [redemption] }),
       FAMILY_ID
     );

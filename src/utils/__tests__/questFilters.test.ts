@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Quest } from "../../models/quest";
+import { makeQuest as fixtureQuest } from "../../test/fixtures.js";
 import {
   filterQuests,
   sortQuests,
@@ -8,66 +9,61 @@ import {
   DEFAULT_FILTER_SORT,
 } from "../questFilters";
 
-const Q1: Quest = {
+const Q1: Quest = fixtureQuest({
   id: "q1",
   title: "Wash Dishes",
   icon: "🍳",
-  category: "Kitchen",
+  category: "kitchen",
   recurrence: "daily",
   difficulty: 1,
   xpReward: 15,
   coinReward: 10,
-  status: "available",
   isActive: true,
-};
-const Q2: Quest = {
+});
+const Q2: Quest = fixtureQuest({
   id: "q2",
   title: "Vacuum",
   icon: "🧹",
-  category: "Cleaning",
+  category: "cleaning",
   recurrence: "weekly",
   difficulty: 2,
   xpReward: 40,
   coinReward: 25,
-  status: "available",
   isActive: true,
-};
-const Q3: Quest = {
+});
+const Q3: Quest = fixtureQuest({
   id: "q3",
   title: "Feed Pets",
   icon: "🐾",
-  category: "Pets",
+  category: "pets",
   recurrence: "daily",
   difficulty: 1,
   xpReward: 15,
   coinReward: 10,
-  status: "available",
   isActive: true,
-};
-const Q4: Quest = {
+});
+const Q4: Quest = fixtureQuest({
   id: "q4",
   title: "Deep Clean",
   icon: "✨",
-  category: "Cleaning",
+  category: "cleaning",
   recurrence: "one-time",
   difficulty: 3,
   xpReward: 75,
   coinReward: 50,
-  status: "available",
   isActive: true,
-};
-const Q5: Quest = {
+});
+const Q5: Quest = fixtureQuest({
   id: "q5",
   title: "Water Garden",
   icon: "🌱",
-  category: "Garden",
+  category: "garden",
   recurrence: "weekly",
   difficulty: 2,
   xpReward: 35,
   coinReward: 22,
-  status: "available",
   isActive: true,
-};
+});
 const ALL: readonly Quest[] = [Q1, Q2, Q3, Q4, Q5];
 
 describe("filterQuests", () => {
@@ -77,7 +73,7 @@ describe("filterQuests", () => {
   });
 
   it("filters by category — only Kitchen quests returned", () => {
-    const result = filterQuests(ALL, { category: "Kitchen", recurrence: "all", difficulty: "all" });
+    const result = filterQuests(ALL, { category: "kitchen", recurrence: "all", difficulty: "all" });
     expect(result).toEqual([Q1]);
   });
 
@@ -92,23 +88,23 @@ describe("filterQuests", () => {
   });
 
   it("AND-combines category + recurrence — Cleaning weekly only", () => {
-    const result = filterQuests(ALL, { category: "Cleaning", recurrence: "weekly", difficulty: "all" });
+    const result = filterQuests(ALL, { category: "cleaning", recurrence: "weekly", difficulty: "all" });
     expect(result).toEqual([Q2]);
   });
 
   it("AND-combines all three filters — Cleaning weekly difficulty 2 only", () => {
-    const result = filterQuests(ALL, { category: "Cleaning", recurrence: "weekly", difficulty: "2" });
+    const result = filterQuests(ALL, { category: "cleaning", recurrence: "weekly", difficulty: "2" });
     expect(result).toEqual([Q2]);
   });
 
   it("returns empty array when no quests match the filters", () => {
-    const result = filterQuests(ALL, { category: "Kitchen", recurrence: "weekly", difficulty: "all" });
+    const result = filterQuests(ALL, { category: "kitchen", recurrence: "weekly", difficulty: "all" });
     expect(result).toEqual([]);
   });
 
   it("does not mutate the input array", () => {
     const input: Quest[] = [...ALL];
-    filterQuests(input, { category: "Kitchen", recurrence: "all", difficulty: "all" });
+    filterQuests(input, { category: "kitchen", recurrence: "all", difficulty: "all" });
     expect(input).toEqual([...ALL]);
   });
 });
@@ -155,7 +151,7 @@ describe("applyFiltersAndSort", () => {
   it("filter then sort: Kitchen daily filtered then sorted xp-desc", () => {
     // Q1 is Kitchen+daily, Q3 is Pets+daily — only Q1 matches Kitchen
     const result = applyFiltersAndSort(ALL, {
-      category: "Kitchen",
+      category: "kitchen",
       recurrence: "daily",
       difficulty: "all",
       sortBy: "xp-desc",
@@ -172,16 +168,16 @@ describe("applyFiltersAndSort", () => {
 describe("getUniqueCategories", () => {
   it("extracts unique categories from quests", () => {
     const result = getUniqueCategories(ALL);
-    expect(result).toContain("Kitchen");
-    expect(result).toContain("Cleaning");
-    expect(result).toContain("Pets");
-    expect(result).toContain("Garden");
+    expect(result).toContain("kitchen");
+    expect(result).toContain("cleaning");
+    expect(result).toContain("pets");
+    expect(result).toContain("garden");
     expect(result).toHaveLength(4);
   });
 
   it("returns categories in sorted alphabetical order", () => {
     const result = getUniqueCategories(ALL);
-    expect(result).toEqual(["Cleaning", "Garden", "Kitchen", "Pets"]);
+    expect(result).toEqual(["cleaning", "garden", "kitchen", "pets"]);
   });
 
   it("returns empty array for empty input", () => {

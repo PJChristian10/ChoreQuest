@@ -20,19 +20,16 @@ export function PendingApprovalsTab({ onSessionExpired }: PendingApprovalsTabPro
     dispatch(action);
   }
 
-  const pendingItems = state.quests
-    .filter((q) => q.status === "awaiting_approval")
-    .map((quest) => {
-      const claim = state.claims.find((c) => c.questId === quest.id && !c.voided);
-      const player = claim !== undefined
-        ? state.players.find((p) => p.id === claim.playerId)
-        : undefined;
-      return { quest, claim, player };
-    })
-    .filter(
-      (item): item is { quest: typeof item.quest; claim: NonNullable<typeof item.claim>; player: NonNullable<typeof item.player> } =>
-        item.claim !== undefined && item.player !== undefined
-    );
+  // Oldest first, so children who asked first are approved first.
+  const pendingItems = state.claims
+    .filter((c) => c.status === "pending")
+    .slice()
+    .sort((a, b) => a.claimedAt.getTime() - b.claimedAt.getTime())
+    .flatMap((claim) => {
+      const quest = state.quests.find((q) => q.id === claim.questId);
+      const player = state.players.find((p) => p.id === claim.playerId);
+      return quest !== undefined && player !== undefined ? [{ quest, claim, player }] : [];
+    });
 
   if (pendingItems.length === 0) {
     return (

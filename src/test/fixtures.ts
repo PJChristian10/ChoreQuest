@@ -32,14 +32,12 @@ export function makePlayerLevel10(overrides: Partial<Player> = {}): Player {
 // ── Quests ───────────────────────────────────────────────────────────────────
 
 export function makeQuest(overrides: Partial<Quest> = {}): Quest {
-  // status is a runtime field used by questService but not declared in the Quest interface
-  const base = {
+  const base: Quest = {
     id: "quest-1",
     title: "Wash the Dishes",
     icon: "🍳",
     artKey: "dishes",
     description: "",
-    status: "available",
     category: "kitchen",
     recurrence: "daily",
     difficulty: 1,
@@ -49,7 +47,7 @@ export function makeQuest(overrides: Partial<Quest> = {}): Quest {
     createdBy: "seed",
     createdAt: new Date("2026-01-01T00:00:00Z"),
   };
-  return { ...base, ...overrides } as Quest;
+  return { ...base, ...overrides };
 }
 
 // ── Rewards ──────────────────────────────────────────────────────────────────
@@ -71,7 +69,7 @@ export function makeReward(overrides: Partial<Reward> = {}): Reward {
 // ── Claims ───────────────────────────────────────────────────────────────────
 
 export function makeClaim(overrides: Partial<QuestClaim> = {}): QuestClaim {
-  const base = {
+  const base: QuestClaim = {
     id: "claim-1",
     questId: "quest-1",
     playerId: "player-1",
@@ -82,7 +80,7 @@ export function makeClaim(overrides: Partial<QuestClaim> = {}): QuestClaim {
     xpAwarded: 0,
     coinsAwarded: 0,
   };
-  return { ...base, ...overrides } as QuestClaim;
+  return { ...base, ...overrides };
 }
 
 // ── Redemptions ───────────────────────────────────────────────────────────────

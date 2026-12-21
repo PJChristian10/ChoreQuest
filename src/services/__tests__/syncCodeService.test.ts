@@ -67,7 +67,7 @@ describe("generateSyncCode", () => {
     await generateSyncCode(familyId);
 
     expect(mockClient.from).toHaveBeenCalledWith("sync_codes");
-    const inserted = mockInsert.mock.calls[0][0] as Record<string, unknown>;
+    const inserted = mockInsert.mock.calls[0]![0] as Record<string, unknown>;
     expect(inserted.family_id).toBe(familyId);
     expect(typeof inserted.code).toBe("string");
     expect((inserted.code as string).length).toBe(6);
@@ -86,7 +86,7 @@ describe("generateSyncCode", () => {
     await generateSyncCode("fam");
     const after = Date.now();
 
-    const inserted = mockInsert.mock.calls[0][0] as Record<string, unknown>;
+    const inserted = mockInsert.mock.calls[0]![0] as Record<string, unknown>;
     const expiresMs = new Date(inserted.expires_at as string).getTime();
     const expectedMs = before + 24 * 60 * 60 * 1000;
     // Allow 1 second of drift

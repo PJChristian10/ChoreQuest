@@ -81,7 +81,7 @@ describe("signInWithGoogle", () => {
     await signInWithGoogle();
 
     expect(signInFn).toHaveBeenCalledOnce();
-    const call = signInFn.mock.calls[0][0] as { provider: string };
+    const call = signInFn.mock.calls[0]![0] as { provider: string };
     expect(call.provider).toBe("google");
   });
 

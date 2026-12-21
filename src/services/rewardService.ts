@@ -43,8 +43,8 @@ function assertRewardInStock(reward: Reward): void {
   }
 }
 
-function assertRewardNotExpired(reward: Reward): void {
-  if (reward.expiresAt !== undefined && reward.expiresAt < new Date()) {
+function assertRewardNotExpired(reward: Reward, now: Date): void {
+  if (reward.expiresAt !== undefined && reward.expiresAt < now) {
     throw new Error(
       `Reward "${reward.id}" cannot be redeemed: reward has expired.`
     );
@@ -63,10 +63,11 @@ function assertSufficientCoins(reward: Reward, player: Player): void {
 // redeemReward
 // ---------------------------------------------------------------------------
 
-export function redeemReward(reward: Reward, player: Player): RedeemRewardResult {
+/** `now` defaults to the current time for direct callers; the reducer always passes `action.now`. */
+export function redeemReward(reward: Reward, player: Player, now: Date = new Date()): RedeemRewardResult {
   assertRewardIsActive(reward);
   assertRewardInStock(reward);
-  assertRewardNotExpired(reward);
+  assertRewardNotExpired(reward, now);
   assertSufficientCoins(reward, player);
 
   const updatedPlayer: Player = {
@@ -85,7 +86,7 @@ export function redeemReward(reward: Reward, player: Player): RedeemRewardResult
     rewardId: reward.id,
     playerId: player.id,
     status: "pending",
-    redeemedAt: new Date(),
+    redeemedAt: now,
   };
 
   return { player: updatedPlayer, reward: updatedReward, redemption };
@@ -95,7 +96,10 @@ export function redeemReward(reward: Reward, player: Player): RedeemRewardResult
 // fulfillRedemption
 // ---------------------------------------------------------------------------
 
-export function fulfillRedemption(redemption: RewardRedemption): FulfillRedemptionResult {
+export function fulfillRedemption(
+  redemption: RewardRedemption,
+  now: Date = new Date()
+): FulfillRedemptionResult {
   if (redemption.status === "fulfilled") {
     throw new Error(
       `Redemption "${redemption.id}" is already fulfilled.`
@@ -111,7 +115,7 @@ export function fulfillRedemption(redemption: RewardRedemption): FulfillRedempti
   const updatedRedemption: RewardRedemption = {
     ...redemption,
     status: "fulfilled",
-    fulfilledAt: new Date(),
+    fulfilledAt: now,
   };
 
   return { redemption: updatedRedemption };

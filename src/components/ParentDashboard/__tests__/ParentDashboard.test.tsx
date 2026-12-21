@@ -41,7 +41,7 @@ describe("ParentDashboard", () => {
 
   it("renders badge count on Approvals tab when there are pending claims", () => {
     const player = makePlayer({ id: "p1", name: "Alex" });
-    const quest = makeQuest({ id: "q1", title: "Wash Dishes", status: "awaiting_approval" });
+    const quest = makeQuest({ id: "q1", title: "Wash Dishes" });
     const claim = makeClaim({ id: "c1", questId: "q1", playerId: "p1" });
     const state = makeGameState({
       players: [player],

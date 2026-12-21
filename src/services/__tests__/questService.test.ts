@@ -1,46 +1,21 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
   claimQuest,
   approveQuest,
   denyQuest,
   calculateLevel,
+  isClaimCurrent,
+  findActiveClaim,
 } from "../questService.js";
-import type { Quest } from "../../models/quest.js";
-import type { Player } from "../../models/player.js";
+import type { QuestClaim } from "../../models/quest.js";
+import { makeQuest, makePlayer, makeClaim } from "../../test/fixtures.js";
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
-
-function makeQuest(overrides: Partial<Quest> = {}): Quest {
-  return {
-    id: "quest-1",
-    title: "Wash the Dishes",
-    icon: "dish",
-    xpReward: 50,
-    coinReward: 10,
-    difficulty: 1,
-    recurrence: "daily",
-    category: "kitchen",
-    status: "available",
-    ...overrides,
-  };
-}
-
-function makePlayer(overrides: Partial<Player> = {}): Player {
-  return {
-    id: "player-1",
-    name: "Alice",
-    xp: 0,
-    lifetimeXP: 0,
-    coins: 0,
-    lifetimeCoins: 0,
-    level: 1,
-    streak: 0,
-    badges: [],
-    ...overrides,
-  };
-}
+// Thursday 2026-03-19, 10:00 UTC
+const NOW = new Date("2026-03-19T10:00:00Z");
+const LATER_SAME_DAY = new Date("2026-03-19T22:00:00Z");
+const NEXT_DAY = new Date("2026-03-20T09:00:00Z");
+const SATURDAY = new Date("2026-03-21T12:00:00Z");
+const NEXT_SUNDAY = new Date("2026-03-22T00:30:00Z");
 
 // ---------------------------------------------------------------------------
 // calculateLevel — pure leveling function
@@ -100,291 +75,6 @@ describe("calculateLevel", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// claimQuest
-// ---------------------------------------------------------------------------
-
-describe("claimQuest", () => {
-  let availableQuest: Quest;
-  let player: Player;
-
-  beforeEach(() => {
-    availableQuest = makeQuest({ status: "available" });
-    player = makePlayer();
-  });
-
-  it("returns a quest with status awaiting_approval", () => {
-    const { quest } = claimQuest(availableQuest, player);
-    expect(quest.status).toBe("awaiting_approval");
-  });
-
-  it("preserves all other quest fields unchanged", () => {
-    const { quest } = claimQuest(availableQuest, player);
-    expect(quest.id).toBe(availableQuest.id);
-    expect(quest.title).toBe(availableQuest.title);
-    expect(quest.xpReward).toBe(availableQuest.xpReward);
-    expect(quest.coinReward).toBe(availableQuest.coinReward);
-  });
-
-  it("does NOT mutate the original quest object", () => {
-    claimQuest(availableQuest, player);
-    expect(availableQuest.status).toBe("available");
-  });
-
-  it("returns a QuestClaim linking the quest id to the player id", () => {
-    const { claim } = claimQuest(availableQuest, player);
-    expect(claim.questId).toBe(availableQuest.id);
-    expect(claim.playerId).toBe(player.id);
-  });
-
-  it("returns a claim with voided: false", () => {
-    const { claim } = claimQuest(availableQuest, player);
-    expect(claim.voided).toBe(false);
-  });
-
-  it("returns a claim with a non-empty id", () => {
-    const { claim } = claimQuest(availableQuest, player);
-    expect(claim.id).toBeTruthy();
-  });
-
-  it("returns a claim with a claimedAt Date", () => {
-    const { claim } = claimQuest(availableQuest, player);
-    expect(claim.claimedAt).toBeInstanceOf(Date);
-  });
-
-  it("generates unique claim ids on successive calls", () => {
-    const { claim: claim1 } = claimQuest(availableQuest, player);
-    const { claim: claim2 } = claimQuest(availableQuest, player);
-    expect(claim1.id).not.toBe(claim2.id);
-  });
-
-  it("throws when quest is already awaiting_approval", () => {
-    const claimedQuest = makeQuest({ status: "awaiting_approval" });
-    expect(() => claimQuest(claimedQuest, player)).toThrow();
-  });
-
-  it("throws when quest is approved", () => {
-    const approvedQuest = makeQuest({ status: "approved" });
-    expect(() => claimQuest(approvedQuest, player)).toThrow();
-  });
-
-  it("throws when quest is expired", () => {
-    const expiredQuest = makeQuest({ status: "expired" });
-    expect(() => claimQuest(expiredQuest, player)).toThrow();
-  });
-
-  it("throws when quest is denied", () => {
-    const deniedQuest = makeQuest({ status: "denied" });
-    expect(() => claimQuest(deniedQuest, player)).toThrow();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// approveQuest
-// ---------------------------------------------------------------------------
-
-describe("approveQuest", () => {
-  let quest: Quest;
-  let player: Player;
-
-  beforeEach(() => {
-    quest = makeQuest({ status: "awaiting_approval", xpReward: 50, coinReward: 10 });
-    player = makePlayer({ id: "player-1", xp: 80, coins: 20, lifetimeCoins: 100 });
-  });
-
-  function makeClaim(playerId = "player-1", questId = "quest-1") {
-    return {
-      id: "claim-1",
-      questId,
-      playerId,
-      claimedAt: new Date(),
-      voided: false,
-    };
-  }
-
-  it("returns a quest with status approved", () => {
-    const claim = makeClaim();
-    const { quest: updatedQuest } = approveQuest(claim, quest, player);
-    expect(updatedQuest.status).toBe("approved");
-  });
-
-  it("awards XP to the player", () => {
-    const claim = makeClaim();
-    const { player: updatedPlayer } = approveQuest(claim, quest, player);
-    expect(updatedPlayer.xp).toBe(130); // 80 + 50
-  });
-
-  it("awards coins to the player spendable balance", () => {
-    const claim = makeClaim();
-    const { player: updatedPlayer } = approveQuest(claim, quest, player);
-    expect(updatedPlayer.coins).toBe(30); // 20 + 10
-  });
-
-  it("adds coins to lifetimeCoins (never decreases)", () => {
-    const claim = makeClaim();
-    const { player: updatedPlayer } = approveQuest(claim, quest, player);
-    expect(updatedPlayer.lifetimeCoins).toBe(110); // 100 + 10
-  });
-
-  it("does NOT mutate the original player object", () => {
-    const claim = makeClaim();
-    approveQuest(claim, quest, player);
-    expect(player.xp).toBe(80);
-    expect(player.coins).toBe(20);
-    expect(player.lifetimeCoins).toBe(100);
-  });
-
-  it("does NOT mutate the original quest object", () => {
-    const claim = makeClaim();
-    approveQuest(claim, quest, player);
-    expect(quest.status).toBe("awaiting_approval");
-  });
-
-  it("triggers level-up when XP crosses a threshold", () => {
-    // 80 XP + 30 XP = 110 XP → crosses 100 XP threshold → level 2
-    const levelUpQuest = makeQuest({ status: "awaiting_approval", xpReward: 30 });
-    const claim = makeClaim();
-    const { player: updatedPlayer } = approveQuest(claim, levelUpQuest, player);
-    expect(updatedPlayer.xp).toBe(110);
-    expect(updatedPlayer.level).toBe(2);
-  });
-
-  it("does NOT level up when XP stays below threshold", () => {
-    // 80 XP + 10 XP = 90 XP → still below 100 XP threshold
-    const smallQuest = makeQuest({ status: "awaiting_approval", xpReward: 10 });
-    const claim = makeClaim();
-    const { player: updatedPlayer } = approveQuest(claim, smallQuest, player);
-    expect(updatedPlayer.xp).toBe(90);
-    expect(updatedPlayer.level).toBe(1);
-  });
-
-  it("can level up multiple tiers at once", () => {
-    // Player at 0 XP receives 500 XP → jumps to level 4 (Ranger)
-    const bigQuest = makeQuest({ status: "awaiting_approval", xpReward: 500 });
-    const freshPlayer = makePlayer({ xp: 0, level: 1 });
-    const claim = makeClaim("player-1", "quest-1");
-    const { player: updatedPlayer } = approveQuest(claim, bigQuest, freshPlayer);
-    expect(updatedPlayer.xp).toBe(500);
-    expect(updatedPlayer.level).toBe(4);
-  });
-
-  it("awards rewards to the matching player, not a different player", () => {
-    // claim references player-1, but we pass player-2 — should throw
-    const claim = makeClaim("player-2");
-    const wrongPlayer = makePlayer({ id: "player-1" });
-    expect(() => approveQuest(claim, quest, wrongPlayer)).toThrow();
-  });
-
-  it("throws when the claim is voided", () => {
-    const voidedClaim = { ...makeClaim(), voided: true };
-    expect(() => approveQuest(voidedClaim, quest, player)).toThrow();
-  });
-
-  it("throws when the quest is not in awaiting_approval status", () => {
-    const availableQuest = makeQuest({ status: "available" });
-    const claim = makeClaim();
-    expect(() => approveQuest(claim, availableQuest, player)).toThrow();
-  });
-
-  it("throws when the claim questId does not match the quest id", () => {
-    const mismatchedClaim = makeClaim("player-1", "wrong-quest-id");
-    expect(() => approveQuest(mismatchedClaim, quest, player)).toThrow();
-  });
-
-  it("preserves all other player fields (name, streak, badges)", () => {
-    const playerWithBadges = makePlayer({
-      id: "player-1",
-      name: "Alice",
-      xp: 80,
-      coins: 20,
-      lifetimeCoins: 100,
-      streak: 5,
-      badges: [{ id: "badge-1", name: "First Quest", awardedAt: new Date() }],
-    });
-    const claim = makeClaim();
-    const { player: updatedPlayer } = approveQuest(claim, quest, playerWithBadges);
-    expect(updatedPlayer.name).toBe("Alice");
-    expect(updatedPlayer.streak).toBe(5);
-    expect(updatedPlayer.badges).toHaveLength(1);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// denyQuest
-// ---------------------------------------------------------------------------
-
-describe("denyQuest", () => {
-  function makeClaim(questId = "quest-1", playerId = "player-1") {
-    return {
-      id: "claim-1",
-      questId,
-      playerId,
-      claimedAt: new Date(),
-      voided: false,
-    };
-  }
-
-  it("returns a quest with status available", () => {
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const claim = makeClaim();
-    const { quest: updatedQuest } = denyQuest(claim, quest);
-    expect(updatedQuest.status).toBe("available");
-  });
-
-  it("returns a voided claim", () => {
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const claim = makeClaim();
-    const { claim: updatedClaim } = denyQuest(claim, quest);
-    expect(updatedClaim.voided).toBe(true);
-  });
-
-  it("does NOT mutate the original quest object", () => {
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const claim = makeClaim();
-    denyQuest(claim, quest);
-    expect(quest.status).toBe("awaiting_approval");
-  });
-
-  it("does NOT mutate the original claim object", () => {
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const claim = makeClaim();
-    denyQuest(claim, quest);
-    expect(claim.voided).toBe(false);
-  });
-
-  it("preserves all other quest fields", () => {
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const claim = makeClaim();
-    const { quest: updatedQuest } = denyQuest(claim, quest);
-    expect(updatedQuest.id).toBe(quest.id);
-    expect(updatedQuest.title).toBe(quest.title);
-    expect(updatedQuest.xpReward).toBe(quest.xpReward);
-  });
-
-  it("throws when the quest is not in awaiting_approval status", () => {
-    const availableQuest = makeQuest({ status: "available" });
-    const claim = makeClaim();
-    expect(() => denyQuest(claim, availableQuest)).toThrow();
-  });
-
-  it("throws when the claim is already voided", () => {
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const voidedClaim = { ...makeClaim(), voided: true };
-    expect(() => denyQuest(voidedClaim, quest)).toThrow();
-  });
-
-  it("throws when claim questId does not match quest id", () => {
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const mismatchedClaim = makeClaim("wrong-quest-id");
-    expect(() => denyQuest(mismatchedClaim, quest)).toThrow();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// calculateLevel — sub-threshold boundaries (PRD §5.2.2 gap coverage)
-// One-below each level threshold — only level 2 (99 XP) was previously tested.
-// ---------------------------------------------------------------------------
-
 describe("calculateLevel — sub-threshold boundaries (PRD §5.2.2)", () => {
   it("returns level 2 at 249 XP (one below Scout threshold of 250)", () => {
     expect(calculateLevel(249)).toBe(2);
@@ -420,207 +110,258 @@ describe("calculateLevel — sub-threshold boundaries (PRD §5.2.2)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// claimQuest — isActive guard (PRD §7.1)
+// claimQuest
 // ---------------------------------------------------------------------------
 
-describe("claimQuest — inactive quest guard (PRD §7.1 Quest.isActive)", () => {
-  it("throws when quest isActive is false", () => {
-    const inactiveQuest = makeQuest({ status: "available", isActive: false });
-    const player = makePlayer();
-    expect(() => claimQuest(inactiveQuest, player)).toThrow();
+describe("claimQuest", () => {
+  it("returns a pending claim linking quest and player", () => {
+    const { claim } = claimQuest(makeQuest(), makePlayer(), [], NOW);
+    expect(claim.questId).toBe("quest-1");
+    expect(claim.playerId).toBe("player-1");
+    expect(claim.status).toBe("pending");
   });
 
-  it("succeeds when quest isActive is true", () => {
-    const activeQuest = makeQuest({ status: "available", isActive: true });
-    const player = makePlayer();
-    const { quest } = claimQuest(activeQuest, player);
-    expect(quest.status).toBe("awaiting_approval");
+  it("stamps claimedAt with the supplied now and leaves resolution empty", () => {
+    const { claim } = claimQuest(makeQuest(), makePlayer(), [], NOW);
+    expect(claim.claimedAt).toBe(NOW);
+    expect(claim.resolvedAt).toBeNull();
+    expect(claim.resolvedBy).toBeNull();
+    expect(claim.xpAwarded).toBe(0);
+    expect(claim.coinsAwarded).toBe(0);
   });
 
-  it("succeeds when isActive is undefined (not set — defaults to active)", () => {
-    const quest = makeQuest({ status: "available" }); // isActive not set
-    const player = makePlayer();
-    const { quest: updated } = claimQuest(quest, player);
-    expect(updated.status).toBe("awaiting_approval");
+  it("generates unique non-empty claim ids", () => {
+    const a = claimQuest(makeQuest(), makePlayer(), [], NOW).claim;
+    const b = claimQuest(makeQuest(), makePlayer(), [], NOW).claim;
+    expect(a.id).not.toBe("");
+    expect(a.id).not.toBe(b.id);
+  });
+
+  it("does not mutate the claims array", () => {
+    const claims: QuestClaim[] = [];
+    claimQuest(makeQuest(), makePlayer(), claims, NOW);
+    expect(claims).toHaveLength(0);
+  });
+
+  it("throws when the quest is inactive", () => {
+    expect(() => claimQuest(makeQuest({ isActive: false }), makePlayer(), [], NOW)).toThrow(/not active/);
+  });
+
+  it("throws when the player already has a pending claim", () => {
+    const claims = [makeClaim({ status: "pending" })];
+    expect(() => claimQuest(makeQuest(), makePlayer(), claims, NOW)).toThrow(/pending/);
+  });
+
+  it("throws when a daily quest was already approved today", () => {
+    const claims = [makeClaim({ status: "approved", resolvedAt: NOW })];
+    expect(() => claimQuest(makeQuest(), makePlayer(), claims, LATER_SAME_DAY)).toThrow(/approved/);
+  });
+
+  it("allows re-claiming a daily quest on the next day", () => {
+    const claims = [makeClaim({ status: "approved", resolvedAt: NOW })];
+    expect(claimQuest(makeQuest(), makePlayer(), claims, NEXT_DAY).claim.status).toBe("pending");
+  });
+
+  it("allows re-claiming after a denial", () => {
+    const claims = [makeClaim({ status: "denied", resolvedAt: NOW })];
+    expect(claimQuest(makeQuest(), makePlayer(), claims, LATER_SAME_DAY).claim.status).toBe("pending");
+  });
+
+  it("lets two different children claim the same quest", () => {
+    const claims = [makeClaim({ playerId: "player-1", status: "pending" })];
+    const { claim } = claimQuest(makeQuest(), makePlayer({ id: "player-2" }), claims, NOW);
+    expect(claim.playerId).toBe("player-2");
+  });
+
+  it("ignores claims on other quests", () => {
+    const claims = [makeClaim({ questId: "quest-2", status: "pending" })];
+    expect(() => claimQuest(makeQuest(), makePlayer(), claims, NOW)).not.toThrow();
   });
 });
 
 // ---------------------------------------------------------------------------
-// approveQuest — PRD §7.1 model fields and edge cases
+// isClaimCurrent / findActiveClaim — period rules
 // ---------------------------------------------------------------------------
 
-describe("approveQuest — PRD §7.1 model fields and edge cases", () => {
-  function makeClaim(playerId = "player-1", questId = "quest-1") {
-    return { id: "claim-1", questId, playerId, claimedAt: new Date(), voided: false };
-  }
-
-  it("increments lifetimeXP by xpReward (PRD §7.1 Player.lifetimeXP)", () => {
-    const player = makePlayer({ id: "player-1", xp: 50, lifetimeXP: 200, level: 3 });
-    const quest = makeQuest({ status: "awaiting_approval", xpReward: 75 });
-    const { player: updated } = approveQuest(makeClaim(), quest, player);
-    expect(updated.lifetimeXP).toBe(275); // 200 + 75
+describe("isClaimCurrent", () => {
+  it("pending claims are always current", () => {
+    const claim = makeClaim({ status: "pending", claimedAt: new Date("2020-01-01T00:00:00Z") });
+    expect(isClaimCurrent(claim, makeQuest(), NOW)).toBe(true);
   });
 
-  it("lifetimeXP and xp both increase by xpReward", () => {
-    const player = makePlayer({ id: "player-1", xp: 80, lifetimeXP: 80 });
-    const quest = makeQuest({ status: "awaiting_approval", xpReward: 50 });
-    const { player: updated } = approveQuest(makeClaim(), quest, player);
-    expect(updated.xp).toBe(130);
-    expect(updated.lifetimeXP).toBe(130);
+  it("daily: approved claim is current only on the same UTC day", () => {
+    const claim = makeClaim({ status: "approved", resolvedAt: NOW });
+    const quest = makeQuest({ recurrence: "daily" });
+    expect(isClaimCurrent(claim, quest, LATER_SAME_DAY)).toBe(true);
+    expect(isClaimCurrent(claim, quest, NEXT_DAY)).toBe(false);
   });
 
-  it("does NOT mutate original player.lifetimeXP", () => {
-    const player = makePlayer({ id: "player-1", lifetimeXP: 300 });
-    const quest = makeQuest({ status: "awaiting_approval", xpReward: 50 });
-    approveQuest(makeClaim(), quest, player);
-    expect(player.lifetimeXP).toBe(300);
+  it("weekly: approved claim is current until the next Sunday (UTC)", () => {
+    const claim = makeClaim({ status: "approved", resolvedAt: NOW });
+    const quest = makeQuest({ recurrence: "weekly" });
+    expect(isClaimCurrent(claim, quest, SATURDAY)).toBe(true);
+    expect(isClaimCurrent(claim, quest, NEXT_SUNDAY)).toBe(false);
   });
 
-  it("returned claim carries xpAwarded snapshot equal to quest.xpReward (PRD §7.1)", () => {
-    const player = makePlayer({ id: "player-1" });
-    const quest = makeQuest({ status: "awaiting_approval", xpReward: 75, coinReward: 15 });
-    const { claim: updatedClaim } = approveQuest(makeClaim(), quest, player);
-    expect(updatedClaim.xpAwarded).toBe(75);
+  it("falls back to claimedAt when resolvedAt is missing", () => {
+    const claim = makeClaim({ status: "denied", claimedAt: NOW, resolvedAt: null });
+    expect(isClaimCurrent(claim, makeQuest(), NEXT_DAY)).toBe(false);
   });
 
-  it("returned claim carries coinsAwarded snapshot equal to quest.coinReward (PRD §7.1)", () => {
-    const player = makePlayer({ id: "player-1" });
-    const quest = makeQuest({ status: "awaiting_approval", xpReward: 75, coinReward: 15 });
-    const { claim: updatedClaim } = approveQuest(makeClaim(), quest, player);
-    expect(updatedClaim.coinsAwarded).toBe(15);
+  it("one-time and bonus: resolved claims stay current forever", () => {
+    const claim = makeClaim({ status: "approved", resolvedAt: new Date("2020-01-01T00:00:00Z") });
+    expect(isClaimCurrent(claim, makeQuest({ recurrence: "one-time" }), NOW)).toBe(true);
+    expect(isClaimCurrent(claim, makeQuest({ recurrence: "bonus" }), NOW)).toBe(true);
+  });
+});
+
+describe("findActiveClaim", () => {
+  it("returns null when the player has no claims on the quest", () => {
+    const claims = [makeClaim({ playerId: "player-2" }), makeClaim({ questId: "quest-2" })];
+    expect(findActiveClaim(claims, makeQuest(), "player-1", NOW)).toBeNull();
   });
 
-  it("returned claim includes resolvedAt timestamp (PRD §7.1)", () => {
-    const before = new Date();
-    const player = makePlayer({ id: "player-1" });
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const { claim: updatedClaim } = approveQuest(makeClaim(), quest, player);
-    expect(updatedClaim.resolvedAt).toBeInstanceOf(Date);
-    expect(updatedClaim.resolvedAt!.getTime()).toBeGreaterThanOrEqual(before.getTime());
+  it("returns the most recent claim for the player", () => {
+    const older = makeClaim({ id: "old", status: "denied", claimedAt: new Date("2026-03-19T08:00:00Z"), resolvedAt: new Date("2026-03-19T08:30:00Z") });
+    const newer = makeClaim({ id: "new", status: "pending", claimedAt: new Date("2026-03-19T09:00:00Z") });
+    expect(findActiveClaim([newer, older], makeQuest(), "player-1", NOW)?.id).toBe("new");
   });
 
-  it("level 10 Grand Master stays capped at level 10 after further XP awards (PRD §5.2.2)", () => {
-    const grandMaster = makePlayer({ id: "player-1", xp: 5000, lifetimeXP: 5000, level: 10 });
-    const quest = makeQuest({ status: "awaiting_approval", xpReward: 500 });
-    const { player: updated } = approveQuest(makeClaim(), quest, grandMaster);
-    expect(updated.level).toBe(10);
-    expect(updated.xp).toBe(5500); // xp still accumulates past cap
-  });
-
-  it("quest with 0 xpReward does not change player xp or level", () => {
-    const player = makePlayer({ id: "player-1", xp: 50, lifetimeXP: 50, level: 1 });
-    const quest = makeQuest({ status: "awaiting_approval", xpReward: 0, coinReward: 5 });
-    const { player: updated } = approveQuest(makeClaim(), quest, player);
-    expect(updated.xp).toBe(50);
-    expect(updated.level).toBe(1);
-  });
-
-  it("quest with 0 coinReward does not change player coins or lifetimeCoins", () => {
-    const player = makePlayer({ id: "player-1", coins: 30, lifetimeCoins: 50 });
-    const quest = makeQuest({ status: "awaiting_approval", xpReward: 10, coinReward: 0 });
-    const { player: updated } = approveQuest(makeClaim(), quest, player);
-    expect(updated.coins).toBe(30);
-    expect(updated.lifetimeCoins).toBe(50);
+  it("returns null when the most recent claim is from an earlier period", () => {
+    const claims = [makeClaim({ status: "approved", resolvedAt: NOW })];
+    expect(findActiveClaim(claims, makeQuest(), "player-1", NEXT_DAY)).toBeNull();
   });
 });
 
 // ---------------------------------------------------------------------------
-// denyQuest — resolvedAt and claim audit integrity (PRD §7.1)
+// approveQuest
 // ---------------------------------------------------------------------------
 
-describe("denyQuest — resolvedAt and claim audit integrity (PRD §7.1)", () => {
-  it("voided claim includes a resolvedAt timestamp", () => {
-    const before = new Date();
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const claim = { id: "c1", questId: "quest-1", playerId: "player-1", claimedAt: new Date(), voided: false };
-    const { claim: voided } = denyQuest(claim, quest);
-    expect(voided.resolvedAt).toBeInstanceOf(Date);
-    expect(voided.resolvedAt!.getTime()).toBeGreaterThanOrEqual(before.getTime());
+describe("approveQuest", () => {
+  const quest = makeQuest({ xpReward: 50, coinReward: 10 });
+
+  it("awards XP, lifetimeXP, coins and lifetimeCoins to the player", () => {
+    const player = makePlayer({ xp: 20, lifetimeXP: 30, coins: 5, lifetimeCoins: 40 });
+    const { player: p } = approveQuest(makeClaim(), quest, player, NOW);
+    expect(p.xp).toBe(70);
+    expect(p.lifetimeXP).toBe(80);
+    expect(p.coins).toBe(15);
+    expect(p.lifetimeCoins).toBe(50);
   });
 
-  it("voided claim preserves id, questId, playerId, and claimedAt", () => {
-    const claimedAt = new Date("2026-01-15T10:00:00Z");
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const claim = { id: "claim-xyz", questId: "quest-1", playerId: "player-2", claimedAt, voided: false };
-    const { claim: voided } = denyQuest(claim, quest);
-    expect(voided.id).toBe("claim-xyz");
-    expect(voided.questId).toBe("quest-1");
-    expect(voided.playerId).toBe("player-2");
-    expect(voided.claimedAt).toBe(claimedAt);
-    expect(voided.voided).toBe(true);
+  it("levels up based on lifetimeXP, across several tiers if needed", () => {
+    const player = makePlayer({ xp: 0, lifetimeXP: 90, level: 1 });
+    expect(approveQuest(makeClaim(), quest, player, NOW).player.level).toBe(2);
+    const big = makeQuest({ xpReward: 600 });
+    expect(approveQuest(makeClaim(), big, makePlayer({ xp: 0, lifetimeXP: 0, level: 1 }), NOW).player.level).toBe(4);
+  });
+
+  it("stays capped at level 10", () => {
+    const player = makePlayer({ xp: 9000, lifetimeXP: 9000, level: 10 });
+    expect(approveQuest(makeClaim(), quest, player, NOW).player.level).toBe(10);
+  });
+
+  it("snapshots the award on the claim and marks it approved at now", () => {
+    const { claim } = approveQuest(makeClaim(), quest, makePlayer(), NOW);
+    expect(claim.status).toBe("approved");
+    expect(claim.xpAwarded).toBe(50);
+    expect(claim.coinsAwarded).toBe(10);
+    expect(claim.resolvedAt).toBe(NOW);
+  });
+
+  it("keeps daily and weekly quests active", () => {
+    expect(approveQuest(makeClaim(), makeQuest({ recurrence: "daily" }), makePlayer(), NOW).quest.isActive).toBe(true);
+    expect(approveQuest(makeClaim(), makeQuest({ recurrence: "weekly" }), makePlayer(), NOW).quest.isActive).toBe(true);
+  });
+
+  it("deactivates one-time and bonus quests", () => {
+    expect(approveQuest(makeClaim(), makeQuest({ recurrence: "one-time" }), makePlayer(), NOW).quest.isActive).toBe(false);
+    expect(approveQuest(makeClaim(), makeQuest({ recurrence: "bonus" }), makePlayer(), NOW).quest.isActive).toBe(false);
+  });
+
+  it("does not mutate its inputs", () => {
+    const claim = makeClaim();
+    const player = makePlayer({ xp: 0 });
+    const q = makeQuest({ recurrence: "one-time" });
+    approveQuest(claim, q, player, NOW);
+    expect(claim.status).toBe("pending");
+    expect(player.xp).toBe(0);
+    expect(q.isActive).toBe(true);
+  });
+
+  it("preserves unrelated player fields", () => {
+    const player = makePlayer({ name: "Zoe", streak: 4 });
+    const { player: p } = approveQuest(makeClaim(), quest, player, NOW);
+    expect(p.name).toBe("Zoe");
+    expect(p.streak).toBe(4);
+    expect(p.badges).toEqual(player.badges);
+  });
+
+  it("throws when the claim is not pending", () => {
+    expect(() => approveQuest(makeClaim({ status: "approved" }), quest, makePlayer(), NOW)).toThrow(/pending/);
+    expect(() => approveQuest(makeClaim({ status: "denied" }), quest, makePlayer(), NOW)).toThrow(/pending/);
+  });
+
+  it("throws when the claim belongs to another quest", () => {
+    expect(() => approveQuest(makeClaim({ questId: "quest-2" }), quest, makePlayer(), NOW)).toThrow(/references quest/);
+  });
+
+  it("throws when the claim belongs to another player", () => {
+    expect(() => approveQuest(makeClaim(), quest, makePlayer({ id: "player-2" }), NOW)).toThrow(/belongs to player/);
   });
 });
 
 // ---------------------------------------------------------------------------
-// Quest workflow — PRD §5.1.2 and §5.1.3 multi-step scenarios
+// denyQuest
 // ---------------------------------------------------------------------------
 
-describe("quest workflow — PRD §5.1.2 and §5.1.3 business rule scenarios", () => {
-  it("denied quest is returned to available and can be re-claimed by the same child (PRD §5.1.2)", () => {
-    const quest = makeQuest({ status: "awaiting_approval" });
-    const player = makePlayer();
-    const originalClaim = { id: "c1", questId: "quest-1", playerId: "player-1", claimedAt: new Date(), voided: false };
-
-    const { quest: available } = denyQuest(originalClaim, quest);
-    expect(available.status).toBe("available");
-
-    const { quest: reClaimed, claim: newClaim } = claimQuest(available, player);
-    expect(reClaimed.status).toBe("awaiting_approval");
-    expect(newClaim.voided).toBe(false);
-    expect(newClaim.playerId).toBe("player-1");
+describe("denyQuest", () => {
+  it("marks the claim denied at now and preserves its identity", () => {
+    const original = makeClaim();
+    const { claim } = denyQuest(original, NOW);
+    expect(claim.status).toBe("denied");
+    expect(claim.resolvedAt).toBe(NOW);
+    expect(claim.id).toBe(original.id);
+    expect(claim.questId).toBe(original.questId);
+    expect(claim.playerId).toBe(original.playerId);
+    expect(claim.claimedAt).toBe(original.claimedAt);
   });
 
-  it("two different children can each independently claim the same quest (PRD §5.1.3)", () => {
-    const sharedQuest = makeQuest({ status: "available" });
-    const alice = makePlayer({ id: "player-1", name: "Alice" });
-    const bob = makePlayer({ id: "player-2", name: "Bob" });
-
-    const { claim: aliceClaim } = claimQuest(sharedQuest, alice);
-    const { claim: bobClaim } = claimQuest(sharedQuest, bob);
-
-    expect(aliceClaim.playerId).toBe("player-1");
-    expect(bobClaim.playerId).toBe("player-2");
-    expect(aliceClaim.questId).toBe(bobClaim.questId);
-    expect(aliceClaim.id).not.toBe(bobClaim.id);
+  it("does not mutate the original claim", () => {
+    const original = makeClaim();
+    denyQuest(original, NOW);
+    expect(original.status).toBe("pending");
   });
 
-  it("each child's approval awards XP and coins only to their own profile (PRD §5.1.3)", () => {
-    const sharedQuest = makeQuest({ status: "available", xpReward: 40, coinReward: 8 });
-    const alice = makePlayer({ id: "player-1", name: "Alice", xp: 0, lifetimeXP: 0, coins: 0, lifetimeCoins: 0 });
-    const bob   = makePlayer({ id: "player-2", name: "Bob",   xp: 0, lifetimeXP: 0, coins: 0, lifetimeCoins: 0 });
+  it("throws when the claim is not pending", () => {
+    expect(() => denyQuest(makeClaim({ status: "denied" }), NOW)).toThrow(/pending/);
+    expect(() => denyQuest(makeClaim({ status: "approved" }), NOW)).toThrow(/pending/);
+  });
+});
 
-    const { claim: aliceClaim, quest: alicePending } = claimQuest(sharedQuest, alice);
-    const { claim: bobClaim,   quest: bobPending }   = claimQuest(sharedQuest, bob);
+// ---------------------------------------------------------------------------
+// Workflow scenarios (PRD §5.1.2, §5.1.3)
+// ---------------------------------------------------------------------------
 
-    const { player: aliceRewarded } = approveQuest(aliceClaim, alicePending, alice);
-    const { player: bobRewarded }   = approveQuest(bobClaim,   bobPending,   bob);
-
-    expect(aliceRewarded.id).toBe("player-1");
-    expect(aliceRewarded.xp).toBe(40);
-    expect(aliceRewarded.coins).toBe(8);
-
-    expect(bobRewarded.id).toBe("player-2");
-    expect(bobRewarded.xp).toBe(40);
-    expect(bobRewarded.coins).toBe(8);
+describe("quest workflow scenarios", () => {
+  it("claim → deny → re-claim → approve", () => {
+    const quest = makeQuest();
+    const player = makePlayer({ xp: 0 });
+    const first = claimQuest(quest, player, [], NOW).claim;
+    const denied = denyQuest(first, NOW).claim;
+    const second = claimQuest(quest, player, [denied], LATER_SAME_DAY).claim;
+    const result = approveQuest(second, quest, player, LATER_SAME_DAY);
+    expect(result.player.xp).toBe(quest.xpReward);
+    expect(result.claim.status).toBe("approved");
   });
 
-  it("complete claim → approve flow awards correct XP, coins, level, and snapshots the claim", () => {
-    const quest = makeQuest({ status: "available", xpReward: 100, coinReward: 20 });
-    const player = makePlayer({ id: "player-1", xp: 0, lifetimeXP: 0, coins: 0, lifetimeCoins: 0, level: 1 });
-
-    const { quest: pending, claim } = claimQuest(quest, player);
-    expect(pending.status).toBe("awaiting_approval");
-
-    const { player: rewarded, quest: approved, claim: resolved } = approveQuest(claim, pending, player);
-
-    expect(approved.status).toBe("approved");
-    expect(rewarded.xp).toBe(100);
-    expect(rewarded.lifetimeXP).toBe(100);
-    expect(rewarded.coins).toBe(20);
-    expect(rewarded.lifetimeCoins).toBe(20);
-    expect(rewarded.level).toBe(2); // 100 XP → Squire
-    expect(resolved.xpAwarded).toBe(100);
-    expect(resolved.coinsAwarded).toBe(20);
-    expect(resolved.resolvedAt).toBeInstanceOf(Date);
+  it("each child's approval rewards only that child", () => {
+    const quest = makeQuest();
+    const alice = makePlayer({ id: "player-1" });
+    const bob = makePlayer({ id: "player-2" });
+    const a = claimQuest(quest, alice, [], NOW).claim;
+    const b = claimQuest(quest, bob, [a], NOW).claim;
+    expect(approveQuest(a, quest, alice, NOW).player.id).toBe("player-1");
+    expect(approveQuest(b, quest, bob, NOW).player.id).toBe("player-2");
   });
 });

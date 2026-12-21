@@ -33,13 +33,16 @@ function makeQuest(overrides: Partial<Quest> = {}): Quest {
     id: "q1",
     title: "Wash Dishes",
     icon: "🍳",
-    category: "Kitchen",
+    category: "kitchen",
     recurrence: "daily",
     difficulty: 1,
     xpReward: 15,
     coinReward: 10,
-    status: "available",
     isActive: true,
+    artKey: "dishes",
+    description: "",
+    createdBy: "seed",
+    createdAt: new Date("2026-01-01T00:00:00Z"),
     ...overrides,
   };
 }
@@ -82,7 +85,7 @@ describe("QuestBoard", () => {
       [makePlayer()],
       [
         makeQuest({ id: "q1", title: "Wash Dishes" }),
-        makeQuest({ id: "q2", title: "Feed Pets", category: "Pets" }),
+        makeQuest({ id: "q2", title: "Feed Pets", category: "pets" }),
       ]
     );
     renderBoard("p1", state);
@@ -106,14 +109,14 @@ describe("QuestBoard", () => {
     const state = makeState(
       [makePlayer()],
       [
-        makeQuest({ id: "q1", title: "Wash Dishes", category: "Kitchen" }),
-        makeQuest({ id: "q2", title: "Feed Pets", category: "Pets" }),
+        makeQuest({ id: "q1", title: "Wash Dishes", category: "kitchen" }),
+        makeQuest({ id: "q2", title: "Feed Pets", category: "pets" }),
       ]
     );
     renderBoard("p1", state);
     // Select "Kitchen" in the Category filter
     const categorySelect = screen.getByLabelText("Category");
-    fireEvent.change(categorySelect, { target: { value: "Kitchen" } });
+    fireEvent.change(categorySelect, { target: { value: "kitchen" } });
     // Only Kitchen quest should be visible
     expect(screen.getByText("Wash Dishes")).toBeDefined();
     expect(screen.queryByText("Feed Pets")).toBeNull();
