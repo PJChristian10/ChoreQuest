@@ -3,8 +3,8 @@
 ## Project Identity
 Gamified chore-tracking PWA for families. Children (ages 5–14) complete quests to earn XP and coins; parents approve completions and manage the system. Kiosk-style tablet app locked to landscape orientation.
 
-**Stack:** React 19 · TypeScript 5 · Vite 8 · Vitest 2 · CSS Modules · bcryptjs · lucide-react
-**No backend.** All state persists to `localStorage`. No router (manual screen switching via `useState`).
+**Stack:** React 19 · TypeScript 5 · Vite 8 · Vitest 2 · CSS Modules · bcryptjs · lucide-react · Supabase (`@supabase/supabase-js`)
+**Backend:** Supabase (Postgres + RLS + Auth + Realtime) is the source of truth when configured; `localStorage` is the offline fallback and is written on every state change. With no `VITE_SUPABASE_*` env vars the app runs fully offline. No router (manual screen switching via `useState`).
 
 ---
 
@@ -14,6 +14,11 @@ Gamified chore-tracking PWA for families. Children (ages 5–14) complete quests
 src/
 ├── App.tsx                    # Root: screen routing via useState<AppScreen>
 ├── main.tsx                   # Entry point
+├── vite-env.d.ts              # Vite client types + ImportMetaEnv (VITE_SUPABASE_*)
+├── lib/
+│   └── supabaseClient.ts      # getSupabaseClient() singleton — null when env vars unset
+├── data/
+│   └── templates.ts           # Quest / reward templates for the setup wizard
 ├── models/                    # TypeScript interfaces only — no executable code
 │   ├── player.ts
 │   ├── quest.ts
@@ -23,14 +28,19 @@ src/
 │   ├── types.ts               # GameState + GameAction discriminated union
 │   ├── reducer.ts             # Pure gameReducer + INITIAL_STATE
 │   ├── GameContext.tsx        # GameProvider, useGameState, useGameDispatch
-│   ├── localStorage.ts        # saveState / loadState with Date revival
+│   ├── localStorage.ts        # saveState / loadState with Date revival, family_id override
+│   ├── mappers.ts             # Model ↔ Supabase row (snake_case) conversion
+│   ├── syncService.ts         # All Supabase table I/O: load, per-action sync, migration, realtime
 │   └── seed.ts                # Static default data
 ├── services/                  # Pure business logic functions
 │   ├── authService.ts
 │   ├── questService.ts
 │   ├── rewardService.ts
 │   ├── streakService.ts
-│   └── leaderboardService.ts
+│   ├── leaderboardService.ts
+│   ├── templateService.ts     # Instantiate quests/rewards from templates
+│   ├── authEmailService.ts    # Supabase Auth: Google OAuth, email OTP, sign-out
+│   └── syncCodeService.ts     # 6-char codes to link a second device to a family
 ├── components/
 │   └── ComponentName/
 │       ├── ComponentName.tsx
@@ -43,6 +53,7 @@ src/
 ├── utils/
 │   ├── avatarUtils.ts         # AVATAR_OPTIONS, AvatarKey, getAvatarEmoji
 │   ├── playerUtils.ts
+│   ├── questArtUtils.ts       # ART_DEFINITIONS, getQuestArtByKey
 │   └── questFilters.ts        # filterQuests, sortQuests, applyFiltersAndSort
 ├── styles/
 │   ├── global.css             # :root tokens + reset + landscape lock
@@ -50,6 +61,10 @@ src/
 └── test/
     ├── setup.ts               # @testing-library/jest-dom/vitest import
     └── fixtures.ts            # make*() factory functions for all models
+
+supabase/
+├── schema.sql                 # Full schema + RLS policies (all tables keyed by family_id)
+└── migrations/                # Incremental migrations (sync_codes, family_members)
 ```
 
 ---
@@ -74,6 +89,15 @@ interface GameState {
 2. `useGameState()` / `useGameDispatch()` — the only hooks components use to read/write state
 3. Every `dispatch()` call hits `gameReducer` → returns a new `GameState` → auto-saved to `localStorage`
 4. `localStorage.ts` handles serialization including Date revival (ISO strings → `Date` objects)
+5. `GameProvider`'s wrapped `dispatch` also calls `syncAction(action, nextState, familyId)`, which writes only the rows that action touched. Sync failures are logged and non-fatal.
+
+### Supabase sync
+- **Auth → family:** `onAuthStateChange` in `GameProvider` sets `familyId` = the signed-in user's `auth.uid()`, unless a device joined another family via sync code (`loadFamilyId()` override).
+- **Initial load:** `loadFromSupabase(familyId)`. Remote data wins (dispatched as `LOAD_STATE`). If the family is empty and local data exists, `pushMigration` uploads it once.
+- **Realtime:** `subscribeToFamily` reloads remote state on changes from other devices. Remote `LOAD_STATE` is never echoed back.
+- **Auth status:** `useAuthStatus()` → `"loading" | "authenticated" | "anonymous" | "unauthenticated"`. `AuthGate` is the first step of `SetupWizard` when there is no local data.
+- Only `lib/supabaseClient.ts`, `state/syncService.ts` and `services/authEmailService.ts` import `@supabase/supabase-js`. Everything else goes through `getSupabaseClient()` or those services.
+- Every table has a `family_id` column and RLS policies in `supabase/schema.sql`. Add new tables the same way.
 
 ### Screens (AppContent local state)
 ```
@@ -108,18 +132,28 @@ Initial screen determined by: no players + no parentConfig → `"setup"`, no pla
 | 9 | 3800 | Legend |
 | 10 | 5000 | Grand Master |
 
-### Quest lifecycle
+### Quest lifecycle (per player, tracked on `QuestClaim`)
+A `Quest` has **no status field**. Progress lives on each child's `QuestClaim.status`, so several children can do the same quest.
 ```
-available → awaiting_approval → approved (daily/weekly → back to available)
-                              → denied   (→ available)
+(no current claim) → claim: pending → approved
+                                    → denied  (child may claim again)
 ```
-- `isActive: false` hides quest from children; one-time quests become inactive after approval
+- `findActiveClaim(claims, quest, playerId, now)` / `isClaimCurrent` in `questService.ts` decide what counts "this period":
+  - pending → always current
+  - `daily` → approved/denied claims count for the same **UTC day**
+  - `weekly` → same **Sunday-based UTC week** (matches `RESET_WEEKLY`)
+  - `one-time` / `bonus` → forever (and the quest is deactivated on approval)
+- `claimQuest` rejects if the player's current claim is pending or approved; a denied claim can be re-claimed
+- `approveQuest` / `denyQuest` require `claim.status === "pending"`
+- `isActive: false` hides quest from children
 - `difficulty`: `1 | 2 | 3`
 - `recurrence`: `"daily" | "weekly" | "one-time" | "bonus"`
 
 ### Auth
 - Parent PIN: 4 digits, bcrypt-hashed (saltRounds=10 prod, 1 in tests)
 - `ParentSession` timeout: **10 minutes** (`SESSION_TIMEOUT_MS`)
+- PIN lockout: `MAX_PIN_ATTEMPTS` (5) failures → `ParentConfig.lockedUntil` = now + `PIN_LOCKOUT_DURATION_MS` (5 min). This is persisted, so a reload or a second device can't bypass it. `RECORD_PIN_ATTEMPT` is deliberately unguarded (no session exists yet).
+- Family identity: Supabase Auth (Google OAuth primary, email OTP fallback). `auth.uid()` is the `family_id`
 - Privileged actions (`APPROVE_QUEST`, `DENY_QUEST`, `DELETE_PLAYER`, etc.) check `isSessionActive(session, new Date())` inside the reducer
 - Inactivity timer in UI: **60 seconds** → force return to kiosk screen
 
@@ -132,15 +166,18 @@ available → awaiting_approval → approved (daily/weekly → back to available
 
 ## Services (Pure Functions)
 
-All service functions are pure — they receive immutable inputs and return new objects. They never mutate arguments and never access global state.
+Domain services (`auth`, `quest`, `reward`, `streak`, `leaderboard`, `template`) are pure: they take immutable inputs, plus `now: Date` where time matters, and return new objects. They never mutate arguments or touch global state. `authEmailService` and `syncCodeService` are the exception: they are async I/O wrappers around Supabase.
 
 | Service | Key exports |
 |---|---|
-| `authService` | `hashPin`, `verifyPin`, `verifyPlayerPin`, `createSession`, `isSessionActive`, `verifyAndRecord`, `changePin` |
-| `questService` | `claimQuest`, `approveQuest`, `denyQuest`, `calculateLevel` |
+| `authService` | `hashPin`, `verifyPin`, `verifyPlayerPin`, `createSession`, `isSessionActive`, `verifyAndRecord`, `recordPinAttempt`, `isPinLockedOut`, `changePin` |
+| `questService` | `claimQuest`, `approveQuest`, `denyQuest`, `findActiveClaim`, `isClaimCurrent`, `calculateLevel` |
 | `rewardService` | `redeemReward`, `fulfillRedemption` |
 | `streakService` | `updateStreak`, `daysBetween`, `isOnARoll` |
 | `leaderboardService` | `resetWeekly` |
+| `templateService` | `getQuestTemplates`, `getRewardTemplates`, `instantiateSelectedQuests`, `instantiateSelectedRewards` |
+| `authEmailService` | `signInWithGoogle`, `sendOtp`, `verifyOtp`, `getSessionUser`, `linkEmailToAnonymous`, `signOut` (async, Supabase) |
+| `syncCodeService` | `generateSyncCode`, `consumeSyncCode` (async, Supabase) |
 
 Services throw descriptive `Error` objects on invalid input. The reducer catches all service throws silently and returns `state` unchanged.
 
@@ -214,13 +251,14 @@ makePlayerWithAvatar(key?, overrides?)
 ```tsx
 function renderComponent(state: GameState) {
   return render(
-    <GameProvider initialState={state}>
+    <GameProvider initialState={state} skipSync>
       <MyComponent {...props} />
     </GameProvider>
   );
 }
 ```
-Pass `initialState` to `GameProvider` — this bypasses localStorage entirely.
+`initialState` skips the localStorage **load**. `skipSync` skips localStorage **writes** and all Supabase I/O, and reports auth status `"authenticated"`.
+Fixtures model the real types exactly: never add fields that aren't on the interface (tests passing on fake fields once hid a production bug).
 
 ### Coverage thresholds (enforced)
 80% branches / functions / lines / statements. Models, types, seed, test files, barrel index files, `App.tsx`, `main.tsx`, and `GameContext.tsx` are excluded from coverage measurement.
@@ -232,7 +270,11 @@ npm run test:watch    # vitest (watch)
 npm run test:coverage # with coverage report → coverage/
 npm run dev           # Vite dev server
 npm run build         # Production build
+npx tsc --noEmit      # Typecheck — Vitest does NOT typecheck, so run this too
 ```
+
+### Environment
+Copy `.env.example` → `.env.local` and set `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`. `.env*`, `node_modules/`, `dist/` and `coverage/` are git-ignored. Never commit them.
 
 ---
 
@@ -288,7 +330,9 @@ Use `getAvatarEmoji(key)` to render; falls back to `"👤"` for unknown keys. `A
 - **No portrait layouts** — app is landscape-locked via CSS `@media (orientation: portrait)`
 - **No hardcoded colors/sizes** in CSS — always use `var(--token-name)`
 - **No `localStorage` access outside `state/localStorage.ts`**
-- **No `new Date()` in reducers** — actions carry `now: Date` to keep reducers pure and testable
+- **No `new Date()` in reducers or the services they call** — actions carry `now: Date` (`CLAIM_QUEST`, `APPROVE_QUEST`, `DENY_QUEST`, `REDEEM_REWARD`, `FULFILL_REDEMPTION`, `SET_PARENT_CONFIG`, `DELETE_PLAYER`, `RECORD_PIN_ATTEMPT`, …)
+- **No status field on `Quest`** — derive it from claims via `findActiveClaim`
+- **No direct `@supabase/supabase-js` imports** outside `lib/supabaseClient.ts`, `state/syncService.ts`, `services/authEmailService.ts`
 - **No mutation of GameState arrays** — always spread and replace
 - **No skipping the `isSessionActive` guard** on parent-privileged actions
 - **No `vitest` globals** — import `describe`, `it`, `expect`, `vi` explicitly
