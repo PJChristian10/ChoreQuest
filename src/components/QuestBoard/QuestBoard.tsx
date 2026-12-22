@@ -85,11 +85,13 @@ export function QuestBoard({
         Reward Shop
       </button>
 
-      <FilterSortBar
-        options={filterSortOptions}
-        onChange={setFilterSortOptions}
-        availableCategories={availableCategories}
-      />
+      <div className={styles.filters}>
+        <FilterSortBar
+          options={filterSortOptions}
+          onChange={setFilterSortOptions}
+          availableCategories={availableCategories}
+        />
+      </div>
 
       <div className={styles.questGrid}>
         <ul aria-label="Quest board" className={styles.questList}>

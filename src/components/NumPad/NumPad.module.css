@@ -54,3 +54,19 @@
   min-width: 80px;
   min-height: 80px;
 }
+
+/* ── Phones held sideways: smaller keys so the whole pad fits ────────────── */
+@media (max-height: 500px) {
+  .numpad {
+    gap: var(--space-2);
+    max-width: 240px;
+  }
+
+  .digitButton,
+  .backspaceButton,
+  .empty {
+    min-width: 64px;
+    min-height: 52px;
+    font-size: var(--text-xl);
+  }
+}

@@ -1,5 +1,6 @@
 .dashboard {
   height: 100vh;
+  height: 100dvh; /* visible area on phones, excluding the browser bar */
   background: var(--color-bg, #1B2A4A);
   display: flex;
   flex-direction: column;

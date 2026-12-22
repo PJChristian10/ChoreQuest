@@ -88,3 +88,21 @@
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+/* ── Phones held sideways: slimmer header ────────────────────────────────── */
+@media (max-height: 500px) {
+  .hero {
+    padding: var(--space-2) var(--space-4);
+    gap: var(--space-3);
+  }
+
+  .avatar {
+    width: 40px;
+    height: 40px;
+    font-size: var(--text-lg);
+  }
+
+  .name {
+    font-size: var(--text-base);
+  }
+}

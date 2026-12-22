@@ -22,6 +22,9 @@
   overflow-y: auto;
   overflow-x: hidden;
   flex: 1;
+  /* Without this a flex child won't shrink below its content, so on short
+     screens the chores were pushed out of view instead of scrolling. */
+  min-height: 0;
   scrollbar-width: thin;
   scrollbar-color: var(--color-surface) transparent;
 }
@@ -71,4 +74,48 @@
   cursor: pointer;
   margin: var(--space-4, 16px);
   padding: 0 24px;
+}
+
+/* ── Phones held sideways: compact header so the chores get the room ─────── */
+@media (max-height: 500px) {
+  .board {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "hero shop"
+      "filters filters"
+      "quests quests";
+  }
+
+  .topBar {
+    grid-area: hero;
+    min-width: 0;
+    padding-right: 0;
+  }
+
+  .shopButton {
+    grid-area: shop;
+    align-self: center;
+    margin: var(--space-2);
+  }
+
+  .filters {
+    grid-area: filters;
+  }
+
+  .filters > * {
+    padding: 0 var(--space-4) var(--space-2);
+    gap: var(--space-3);
+  }
+
+  .questGrid {
+    grid-area: quests;
+    padding: var(--space-2) var(--space-4) var(--space-4);
+  }
+
+  /* "Exit" goes back to the player list, so the switcher isn't needed here */
+  .switcherWrapper {
+    display: none;
+  }
 }

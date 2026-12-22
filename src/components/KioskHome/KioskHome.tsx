@@ -140,7 +140,9 @@ export function KioskHome({ onPlayerUnlocked, onParentUnlocked }: KioskHomeProps
         />
       )}
 
-      <LevelPath players={state.players} />
+      <div className={styles.levelPath}>
+        <LevelPath players={state.players} />
+      </div>
       <LeaderboardStrip players={state.players} claims={state.claims} now={now} />
     </main>
   );

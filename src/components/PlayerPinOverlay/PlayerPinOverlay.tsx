@@ -179,11 +179,13 @@ export function PlayerPinOverlay({
 
         <PinDots length={digits.length} status={dotsStatus} />
 
-        <NumPad
-          onDigit={handleDigit}
-          onBackspace={handleBackspace}
-          disabled={isDisabled}
-        />
+        <div className={styles.pad}>
+          <NumPad
+            onDigit={handleDigit}
+            onBackspace={handleBackspace}
+            disabled={isDisabled}
+          />
+        </div>
 
         <button
           aria-label="Cancel PIN entry"

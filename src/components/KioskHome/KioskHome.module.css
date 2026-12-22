@@ -4,6 +4,7 @@
   flex-direction: column;
   align-items: center;
   height: 100vh;
+  height: 100dvh; /* visible area on phones, excluding the browser bar */
   background: url(/aurora-bg.png) center / cover no-repeat;
   position: relative;
   overflow: hidden;
@@ -95,6 +96,24 @@
   .content { padding: var(--space-1) 0 var(--space-2); }
   .heading { margin: 0 0 8px; font-size: 0.95rem; }
   .parentButton { margin-top: 8px; }
+}
+
+/* Wrapper only — lets the level path be hidden on very short screens */
+.levelPath {
+  display: contents;
+}
+
+/* ── Phones held sideways: players and the Parent button come first ─────── */
+@media (max-height: 500px) {
+  /* Centered content that overflows can't be scrolled to the top, so start
+     at the top and let the list scroll. */
+  .content {
+    justify-content: flex-start;
+  }
+
+  .levelPath {
+    display: none;
+  }
 }
 
 /* ── Stars & clouds hidden — aurora photo provides the atmosphere ────────── */
