@@ -242,3 +242,23 @@
   font-weight: 700;
   color: var(--color-amber);
 }
+
+/* ── Phones held sideways: slimmer header, more cards per row ────────────── */
+@media (max-height: 500px) {
+  .container {
+    gap: var(--space-2);
+  }
+
+  .header {
+    padding: var(--space-1) var(--space-3);
+  }
+
+  .groups {
+    gap: var(--space-3);
+    padding: 0 var(--space-2) var(--space-3);
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}

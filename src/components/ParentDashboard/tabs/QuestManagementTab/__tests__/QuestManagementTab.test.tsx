@@ -26,6 +26,16 @@ function renderQuestManagementTab(
 }
 
 describe("QuestManagementTab", () => {
+  it("points to the templates and the custom form when there are no quests", () => {
+    renderQuestManagementTab(makeGameState({ quests: [], parentSession: makeActiveSession() }));
+    expect(screen.getByText(/No quests yet/)).toHaveTextContent("pick from 32 ready-made");
+  });
+
+  it("hides the hint once there is a quest", () => {
+    renderQuestManagementTab(makeGameState({ quests: [makeQuest()], parentSession: makeActiveSession() }));
+    expect(screen.queryByText(/No quests yet/)).not.toBeInTheDocument();
+  });
+
   it("renders list of quests", () => {
     const state = makeGameState({
       quests: [

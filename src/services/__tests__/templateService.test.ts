@@ -55,8 +55,8 @@ describe("getQuestTemplates", () => {
     expect(Array.isArray(getQuestTemplates())).toBe(true);
   });
 
-  it("returns 15 quest templates", () => {
-    expect(getQuestTemplates()).toHaveLength(15);
+  it("returns 32 quest templates", () => {
+    expect(getQuestTemplates()).toHaveLength(32);
   });
 
   it("returns the same reference as QUEST_TEMPLATES", () => {

@@ -262,3 +262,28 @@
   flex-direction: column;
   gap: 1rem;
 }
+
+/* ── Phones held sideways: pop-ups use the whole screen so lists have room ─ */
+@media (max-height: 500px) {
+  .modalOverlay {
+    padding: var(--space-2);
+  }
+
+  .modalContent {
+    width: 100%;
+    max-width: 760px;
+    max-height: 100%;
+    padding: var(--space-3) var(--space-4);
+    gap: var(--space-2);
+  }
+
+  .modalContent .formActions {
+    margin-top: 0;
+  }
+
+  .modalContent .saveButton,
+  .modalContent .cancelButton {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}

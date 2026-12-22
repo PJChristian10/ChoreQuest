@@ -455,6 +455,13 @@ export function QuestManagementTab({ onSessionExpired }: QuestManagementTabProps
         </div>
       )}
 
+      {state.quests.length === 0 && !showForm && (
+        <p className={styles.emptyHint}>
+          No quests yet. Tap <strong>Browse Templates</strong> to pick from {QUEST_TEMPLATES.length} ready-made
+          chores, or <strong>+ Add New Quest</strong> to make your own.
+        </p>
+      )}
+
       <ul className={styles.questList}>
         {state.quests.map((quest) => (
           <li key={quest.id} className={styles.questRow}>
