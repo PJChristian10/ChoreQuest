@@ -12,8 +12,6 @@ export interface Player {
   readonly lifetimeXP: number;
   readonly coins: number;
   readonly lifetimeCoins: number;
-  /** Coins earned during the current week only. Resets to 0 every Sunday at midnight. (PRD §5.4) */
-  readonly weeklyCoins: number;
   readonly level: number;
   readonly streak: number;
   /** All-time best streak (PRD §7.1) */

@@ -63,12 +63,15 @@ function makeLoadClient(rowsByTable: Record<string, { data: unknown; error: unkn
 /** Mock client for syncAction/pushMigration writes: insert/upsert resolve
  *  `{ error }`; delete().eq() resolves `{ error }` too. */
 function makeWriteClient(error: { message: string } | null = null) {
+  const update = vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error }) });
   const from = vi.fn(() => ({
     insert: vi.fn().mockResolvedValue({ error }),
     upsert: vi.fn().mockResolvedValue({ error }),
+    update,
     delete: vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error }) }),
   }));
-  return { from };
+  const rpc = vi.fn().mockResolvedValue({ data: true, error });
+  return { from, rpc, update };
 }
 
 // ---------------------------------------------------------------------------
@@ -175,7 +178,7 @@ describe("syncAction", () => {
     );
   });
 
-  it("upserts the found player for UPDATE_PLAYER, no-ops if not found in nextState", async () => {
+  it("UPDATE_PLAYER writes profile fields only, never balances, and no-ops if not found", async () => {
     const client = makeWriteClient();
     mockGetSupabaseClient.mockReturnValue(client as never);
     const player = makePlayer({ id: "p1" });
@@ -193,6 +196,22 @@ describe("syncAction", () => {
       FAMILY_ID
     );
     expect(client.from).toHaveBeenCalledWith("players");
+    const written = client.update.mock.calls[0]![0] as Record<string, unknown>;
+    expect(Object.keys(written).sort()).toEqual(["avatar", "name", "player_pin"]);
+  });
+
+  it("ADJUST_COINS sends a delta through adjust_player_coins, not a total", async () => {
+    const client = makeWriteClient();
+    mockGetSupabaseClient.mockReturnValue(client as never);
+
+    await syncAction(
+      { type: "ADJUST_COINS", playerId: "p1", delta: -5, now: new Date() },
+      makeGameState({ players: [makePlayer({ id: "p1" })] }),
+      FAMILY_ID
+    );
+
+    expect(client.rpc).toHaveBeenCalledWith("adjust_player_coins", { p_player_id: "p1", p_delta: -5 });
+    expect(client.from).not.toHaveBeenCalled();
   });
 
   it("deletes by id for DELETE_PLAYER", async () => {
@@ -233,22 +252,36 @@ describe("syncAction", () => {
     expect(client.from).toHaveBeenCalledWith("quests");
   });
 
-  it("APPROVE_QUEST upserts claim, player, and quest when all are found", async () => {
+  it("APPROVE_QUEST calls the atomic approve_claim RPC and writes no rows directly", async () => {
     const client = makeWriteClient();
     mockGetSupabaseClient.mockReturnValue(client as never);
-    const player = makePlayer({ id: "p1" });
-    const quest = makeQuest({ id: "q1" });
-    const claim = makeClaim({ id: "c1", questId: "q1", playerId: "p1" });
+    const resolvedAt = new Date("2026-03-19T14:00:00Z");
+    const claim = makeClaim({ id: "c1", questId: "q1", playerId: "p1", status: "approved", resolvedAt });
 
     await syncAction(
       { type: "APPROVE_QUEST", claimId: "c1", now: new Date() },
-      makeGameState({ players: [player], quests: [quest], claims: [claim] }),
+      makeGameState({ players: [makePlayer({ id: "p1" })], quests: [makeQuest({ id: "q1" })], claims: [claim] }),
       FAMILY_ID
     );
 
-    expect(client.from).toHaveBeenCalledWith("quest_claims");
-    expect(client.from).toHaveBeenCalledWith("players");
-    expect(client.from).toHaveBeenCalledWith("quests");
+    expect(client.rpc).toHaveBeenCalledWith("approve_claim", {
+      p_claim_id: "c1",
+      p_resolved_at: resolvedAt.toISOString(),
+    });
+    expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it("APPROVE_QUEST does nothing when the reducer didn't approve the claim", async () => {
+    const client = makeWriteClient();
+    mockGetSupabaseClient.mockReturnValue(client as never);
+
+    await syncAction(
+      { type: "APPROVE_QUEST", claimId: "c1", now: new Date() },
+      makeGameState({ claims: [makeClaim({ id: "c1", status: "pending" })] }),
+      FAMILY_ID
+    );
+
+    expect(client.rpc).not.toHaveBeenCalled();
   });
 
   it("APPROVE_QUEST no-ops when the claim is not found in nextState", async () => {
@@ -320,22 +353,38 @@ describe("syncAction", () => {
     expect(client.from).toHaveBeenCalledTimes(2);
   });
 
-  it("REDEEM_REWARD inserts the new redemption and upserts player + reward", async () => {
+  it("REDEEM_REWARD calls the atomic redeem_reward RPC and writes no rows directly", async () => {
     const client = makeWriteClient();
     mockGetSupabaseClient.mockReturnValue(client as never);
-    const player = makePlayer({ id: "p1" });
-    const reward = makeReward({ id: "r1" });
-    const redemption = makeRedemption({ id: "red1", rewardId: "r1", playerId: "p1" });
+    const redeemedAt = new Date("2026-03-19T14:00:00Z");
+    const redemption = makeRedemption({ id: "red1", rewardId: "r1", playerId: "p1", redeemedAt });
 
     await syncAction(
       { type: "REDEEM_REWARD", rewardId: "r1", playerId: "p1", now: new Date() },
-      makeGameState({ players: [player], rewards: [reward], redemptions: [redemption] }),
+      makeGameState({ players: [makePlayer({ id: "p1" })], rewards: [makeReward({ id: "r1" })], redemptions: [redemption] }),
       FAMILY_ID
     );
 
-    expect(client.from).toHaveBeenCalledWith("reward_redemptions");
-    expect(client.from).toHaveBeenCalledWith("players");
-    expect(client.from).toHaveBeenCalledWith("rewards");
+    expect(client.rpc).toHaveBeenCalledWith("redeem_reward", {
+      p_redemption_id: "red1",
+      p_reward_id: "r1",
+      p_player_id: "p1",
+      p_redeemed_at: redeemedAt.toISOString(),
+    });
+    expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it("REDEEM_REWARD does nothing when the reducer rejected the redemption", async () => {
+    const client = makeWriteClient();
+    mockGetSupabaseClient.mockReturnValue(client as never);
+
+    await syncAction(
+      { type: "REDEEM_REWARD", rewardId: "r1", playerId: "p1", now: new Date() },
+      makeGameState({ redemptions: [] }),
+      FAMILY_ID
+    );
+
+    expect(client.rpc).not.toHaveBeenCalled();
   });
 
   it("FULFILL_REDEMPTION upserts the redemption when found", async () => {
@@ -350,21 +399,6 @@ describe("syncAction", () => {
     );
 
     expect(client.from).toHaveBeenCalledWith("reward_redemptions");
-  });
-
-  it("RESET_WEEKLY upserts players only when there are players", async () => {
-    const client = makeWriteClient();
-    mockGetSupabaseClient.mockReturnValue(client as never);
-
-    await syncAction({ type: "RESET_WEEKLY", bonusAmount: 0 }, makeGameState({ players: [] }), FAMILY_ID);
-    expect(client.from).not.toHaveBeenCalled();
-
-    await syncAction(
-      { type: "RESET_WEEKLY", bonusAmount: 0 },
-      makeGameState({ players: [makePlayer()] }),
-      FAMILY_ID
-    );
-    expect(client.from).toHaveBeenCalledWith("players");
   });
 
   it("SET_PARENT_CONFIG upserts parent_config", async () => {

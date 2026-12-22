@@ -5,10 +5,12 @@ import styles from "./PlayerHeroCard.module.css";
 
 interface PlayerHeroCardProps {
   readonly player: Player;
+  /** Coins earned from chores this week (derived from claims). */
+  readonly weeklyCoins: number;
   readonly onClick: () => void;
 }
 
-export function PlayerHeroCard({ player, onClick }: PlayerHeroCardProps): React.JSX.Element {
+export function PlayerHeroCard({ player, weeklyCoins, onClick }: PlayerHeroCardProps): React.JSX.Element {
   const avatarEmoji = getAvatarEmoji(player.avatar ?? "");
   const levelTitle = getLevelTitle(player.level);
   const progress = getXpProgress(player);
@@ -66,8 +68,8 @@ export function PlayerHeroCard({ player, onClick }: PlayerHeroCardProps): React.
         </div>
       )}
 
-      {player.weeklyCoins > 0 && (
-        <span className={styles.weeklyCoins}>{player.weeklyCoins} this week</span>
+      {weeklyCoins > 0 && (
+        <span className={styles.weeklyCoins}>{weeklyCoins} this week</span>
       )}
     </button>
   );

@@ -18,7 +18,6 @@ function makePlayer(overrides: Partial<Player> = {}): Player {
     lifetimeXP: 100,
     coins: 50,
     lifetimeCoins: 60,
-    weeklyCoins: 20,
     level: 2,
     streak: 3,
     longestStreak: 5,
@@ -234,10 +233,6 @@ describe("APPROVE_QUEST", () => {
     expect(p?.lifetimeXP).toBe(115);
     expect(p?.coins).toBe(60);
     expect(p?.lifetimeCoins).toBe(70);
-  });
-
-  it("increments player.weeklyCoins by quest.coinReward", () => {
-    expect(approve({ coinReward: 10 }, { weeklyCoins: 20 }).players[0]?.weeklyCoins).toBe(30);
   });
 
   it("updates player streak via streakService", () => {
@@ -513,55 +508,40 @@ describe("FULFILL_REDEMPTION", () => {
 });
 
 // ---------------------------------------------------------------------------
-// RESET_WEEKLY
+// ADJUST_COINS
 // ---------------------------------------------------------------------------
 
-describe("RESET_WEEKLY", () => {
-  it("resets all players weeklyCoins to 0", () => {
-    const players = [
-      makePlayer({ id: "p1", weeklyCoins: 50, coins: 50, lifetimeCoins: 50 }),
-      makePlayer({ id: "p2", weeklyCoins: 30, coins: 30, lifetimeCoins: 30 }),
-    ];
-    const state = makeState({ players });
+describe("ADJUST_COINS", () => {
+  const now = new Date("2026-03-18T12:00:00Z");
 
-    const result = gameReducer(state, { type: "RESET_WEEKLY", bonusAmount: 10 });
+  function adjust(delta: number, coins = 50, session = makeActiveSession()) {
+    const state = makeState({ players: [makePlayer({ id: "p1", coins })], parentSession: session });
+    return gameReducer(state, { type: "ADJUST_COINS", playerId: "p1", delta, now });
+  }
 
-    for (const player of result.players) {
-      expect(player.weeklyCoins).toBe(0);
-    }
+  it("adds a positive delta", () => {
+    expect(adjust(10).players[0]?.coins).toBe(60);
   });
 
-  it("awards bonusAmount to coins (but not lifetimeCoins) of weekly winner(s)", () => {
-    const players = [
-      makePlayer({ id: "p1", weeklyCoins: 50, coins: 50, lifetimeCoins: 50 }),
-      makePlayer({ id: "p2", weeklyCoins: 30, coins: 30, lifetimeCoins: 30 }),
-    ];
-    const state = makeState({ players });
-
-    const result = gameReducer(state, { type: "RESET_WEEKLY", bonusAmount: 25 });
-
-    const winner = result.players.find((p) => p.id === "p1");
-    const loser = result.players.find((p) => p.id === "p2");
-
-    // leaderboardService.resetWeekly awards bonus to both coins AND lifetimeCoins
-    // We just verify the winner gets coins and the loser doesn't
-    expect(winner?.coins).toBeGreaterThan(50);
-    expect(loser?.coins).toBe(30);
+  it("subtracts a negative delta but never goes below zero", () => {
+    expect(adjust(-20).players[0]?.coins).toBe(30);
+    expect(adjust(-80).players[0]?.coins).toBe(0);
   });
 
-  it("awards no bonus when all players have 0 weeklyCoins", () => {
-    const players = [
-      makePlayer({ id: "p1", weeklyCoins: 0, coins: 50, lifetimeCoins: 50 }),
-      makePlayer({ id: "p2", weeklyCoins: 0, coins: 30, lifetimeCoins: 30 }),
-    ];
-    const state = makeState({ players });
+  it("leaves lifetimeCoins alone", () => {
+    expect(adjust(10).players[0]?.lifetimeCoins).toBe(makePlayer().lifetimeCoins);
+  });
 
-    const result = gameReducer(state, { type: "RESET_WEEKLY", bonusAmount: 25 });
+  it("is ignored without an active parent session", () => {
+    const state = makeState({ players: [makePlayer({ id: "p1", coins: 50 })], parentSession: null });
+    expect(gameReducer(state, { type: "ADJUST_COINS", playerId: "p1", delta: 10, now })).toBe(state);
+  });
 
-    const p1 = result.players.find((p) => p.id === "p1");
-    const p2 = result.players.find((p) => p.id === "p2");
-    expect(p1?.coins).toBe(50);
-    expect(p2?.coins).toBe(30);
+  it("is ignored for a zero or fractional delta, or an unknown player", () => {
+    const state = makeState({ players: [makePlayer({ id: "p1" })], parentSession: makeActiveSession() });
+    expect(gameReducer(state, { type: "ADJUST_COINS", playerId: "p1", delta: 0, now })).toBe(state);
+    expect(gameReducer(state, { type: "ADJUST_COINS", playerId: "p1", delta: 1.5, now })).toBe(state);
+    expect(gameReducer(state, { type: "ADJUST_COINS", playerId: "nobody", delta: 5, now })).toBe(state);
   });
 });
 

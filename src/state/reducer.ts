@@ -2,7 +2,6 @@ import type { GameState, GameAction } from "./types.js";
 import { claimQuest, approveQuest, denyQuest } from "../services/questService.js";
 import { redeemReward, fulfillRedemption } from "../services/rewardService.js";
 import { updateStreak } from "../services/streakService.js";
-import { resetWeekly } from "../services/leaderboardService.js";
 import { isSessionActive, recordPinAttempt } from "../services/authService.js";
 import { familyDay } from "../utils/familyTime.js";
 
@@ -68,16 +67,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         const { player: approvedPlayer, quest: approvedQuest, claim: updatedClaim } =
           approveQuest(claim, quest, player, action.now);
 
-        // questService doesn't update weeklyCoins — we add it here
-        const playerWithWeeklyCoins = {
-          ...approvedPlayer,
-          weeklyCoins: player.weeklyCoins + quest.coinReward,
-        };
 
         // The streak day is the day the child did the chore (family-local,
         // US Eastern), not the day the parent approved it.
         const activityDate = familyDay(claim.claimedAt);
-        const { player: finalPlayer } = updateStreak(playerWithWeeklyCoins, activityDate);
+        const { player: finalPlayer } = updateStreak(approvedPlayer, activityDate);
 
         return {
           ...state,
@@ -157,18 +151,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     // -----------------------------------------------------------------------
-    // RESET_WEEKLY
+    // ADJUST_COINS — parent's manual +/- (never below zero)
     // -----------------------------------------------------------------------
-    case "RESET_WEEKLY": {
-      try {
-        const { players: updatedPlayers } = resetWeekly(state.players, action.bonusAmount);
-        return {
-          ...state,
-          players: updatedPlayers,
-        };
-      } catch {
-        return state;
-      }
+    case "ADJUST_COINS": {
+      if (!state.parentSession || !isSessionActive(state.parentSession, action.now)) return state;
+      if (!Number.isInteger(action.delta) || action.delta === 0) return state;
+      if (!state.players.some((p) => p.id === action.playerId)) return state;
+      return {
+        ...state,
+        players: state.players.map((p) =>
+          p.id === action.playerId ? { ...p, coins: Math.max(0, p.coins + action.delta) } : p
+        ),
+      };
     }
 
     // -----------------------------------------------------------------------

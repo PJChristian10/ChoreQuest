@@ -148,8 +148,24 @@ export async function syncAction(
         break;
       }
       case "UPDATE_PLAYER": {
+        // Profile fields only. Balances (XP, coins, streak) are never written
+        // from a device's local copy -- that would overwrite changes another
+        // device made in the meantime. They change only through the atomic
+        // RPCs below.
         const p = nextState.players.find((x) => x.id === action.player.id);
-        if (p) logIfError(action.type, "players upsert", await client.from("players").upsert(playerToRow(p, familyId)));
+        if (p) {
+          logIfError(action.type, "players update", await client
+            .from("players")
+            .update({ name: p.name, avatar: p.avatar ?? null, player_pin: p.playerPin ?? null })
+            .eq("id", p.id));
+        }
+        break;
+      }
+      case "ADJUST_COINS": {
+        logIfError(action.type, "adjust_player_coins rpc", await client.rpc("adjust_player_coins", {
+          p_player_id: action.playerId,
+          p_delta: action.delta,
+        }));
         break;
       }
       case "DELETE_PLAYER": {
@@ -184,15 +200,15 @@ export async function syncAction(
         break;
       }
       case "APPROVE_QUEST": {
+        // One atomic server-side step: marks the claim approved (only if still
+        // pending, so it can't pay out twice), adds XP/coins/streak to the
+        // player as increments, and deactivates one-time quests.
         const claim = nextState.claims.find((c) => c.id === action.claimId);
-        if (!claim) break;
-        logIfError(action.type, "quest_claims upsert", await client.from("quest_claims").upsert(claimToRow(claim, familyId)));
-        // Player XP/coins/streak updated
-        const player = nextState.players.find((p) => p.id === claim.playerId);
-        if (player) logIfError(action.type, "players upsert", await client.from("players").upsert(playerToRow(player, familyId)));
-        // Quest may have become inactive (one-time)
-        const quest = nextState.quests.find((q) => q.id === claim.questId);
-        if (quest) logIfError(action.type, "quests upsert", await client.from("quests").upsert(questToRow(quest, familyId)));
+        if (!claim || claim.status !== "approved") break;
+        logIfError(action.type, "approve_claim rpc", await client.rpc("approve_claim", {
+          p_claim_id: claim.id,
+          p_resolved_at: (claim.resolvedAt ?? action.now).toISOString(),
+        }));
         break;
       }
       case "DENY_QUEST": {
@@ -230,18 +246,18 @@ export async function syncAction(
 
       // ── Reward redemption flow ────────────────────────────────────────────
       case "REDEEM_REWARD": {
+        // One atomic server-side step: checks the child can still afford it
+        // and it's in stock, deducts coins, decrements stock and records the
+        // redemption. If another device spent the coins first it changes
+        // nothing, and the realtime reload corrects this device.
         const newRedemption = nextState.redemptions[nextState.redemptions.length - 1];
-        if (newRedemption) {
-          logIfError(action.type, "reward_redemptions insert", await client.from("reward_redemptions").insert(
-            redemptionToRow(newRedemption, familyId)
-          ));
-        }
-        // Player coins deducted
-        const player = nextState.players.find((p) => p.id === action.playerId);
-        if (player) logIfError(action.type, "players upsert", await client.from("players").upsert(playerToRow(player, familyId)));
-        // Reward stock may have decreased
-        const reward = nextState.rewards.find((r) => r.id === action.rewardId);
-        if (reward) logIfError(action.type, "rewards upsert", await client.from("rewards").upsert(rewardToRow(reward, familyId)));
+        if (!newRedemption || newRedemption.rewardId !== action.rewardId) break;
+        logIfError(action.type, "redeem_reward rpc", await client.rpc("redeem_reward", {
+          p_redemption_id: newRedemption.id,
+          p_reward_id: newRedemption.rewardId,
+          p_player_id: newRedemption.playerId,
+          p_redeemed_at: newRedemption.redeemedAt.toISOString(),
+        }));
         break;
       }
       case "FULFILL_REDEMPTION": {
@@ -250,16 +266,6 @@ export async function syncAction(
           logIfError(action.type, "reward_redemptions upsert", await client.from("reward_redemptions").upsert(
             redemptionToRow(redemption, familyId)
           ));
-        }
-        break;
-      }
-
-      // ── Weekly reset ──────────────────────────────────────────────────────
-      case "RESET_WEEKLY": {
-        if (nextState.players.length > 0) {
-          logIfError(action.type, "players upsert", await client
-            .from("players")
-            .upsert(nextState.players.map((p) => playerToRow(p, familyId))));
         }
         break;
       }

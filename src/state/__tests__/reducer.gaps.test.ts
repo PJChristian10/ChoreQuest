@@ -43,7 +43,6 @@ describe("APPROVE_QUEST — gap branches", () => {
     const player = makePlayer({
       coins: 0,
       xp: 0,
-      weeklyCoins: 0,
       streak: 0,
       lifetimeXP: 0,
       lifetimeCoins: 0,

@@ -3,7 +3,13 @@ import { render, screen, fireEvent, waitFor, act, cleanup } from "@testing-libra
 import { KioskHome } from "../KioskHome.js";
 import { GameProvider } from "../../../state/GameContext.js";
 import { SEED_STATE } from "../../../state/seed.js"; // used in "no players" test
-import { makePlayer, makePlayerWithPin, makeGameState, makeParentConfig } from "../../../test/fixtures.js";
+import { makePlayer, makePlayerWithPin, makeGameState, makeParentConfig, makeClaim } from "../../../test/fixtures.js";
+
+/** An approved chore done just now, worth `coins` to `playerId`. */
+function earnedNow(playerId: string, coins: number) {
+  const now = new Date();
+  return makeClaim({ id: `${playerId}-${coins}`, playerId, status: "approved", claimedAt: now, resolvedAt: now, coinsAwarded: coins });
+}
 import { makePlayerWithAvatar } from "../../../test/fixtures.js";
 
 // Mock authService so we control verifyPlayerPin and verifyPin in tests
@@ -26,9 +32,10 @@ afterEach(() => {
 function renderKioskHome(
   players: ReturnType<typeof makePlayer>[],
   onPlayerUnlocked = vi.fn(),
-  onParentUnlocked = vi.fn()
+  onParentUnlocked = vi.fn(),
+  claims: ReturnType<typeof makeClaim>[] = []
 ) {
-  const state = makeGameState({ players });
+  const state = makeGameState({ players, claims });
   return render(
     <GameProvider skipSync={true} initialState={state}>
       <KioskHome onPlayerUnlocked={onPlayerUnlocked} onParentUnlocked={onParentUnlocked} />
@@ -131,19 +138,22 @@ describe("KioskHome", () => {
 
   it("renders leaderboard strip with 'This Week' label", () => {
     const players = [
-      makePlayer({ id: "p1", name: "Alex", weeklyCoins: 20 }),
-      makePlayer({ id: "p2", name: "Maya", weeklyCoins: 10 }),
+      makePlayer({ id: "p1", name: "Alex" }),
+      makePlayer({ id: "p2", name: "Maya" }),
     ];
     renderKioskHome(players);
     expect(screen.getByText("This Week")).toBeInTheDocument();
   });
 
-  it("leaderboard shows players ranked by weeklyCoins", () => {
+  it("leaderboard and hero cards show coins earned this week from approved chores", () => {
     const players = [
-      makePlayer({ id: "p1", name: "Alex", weeklyCoins: 5 }),
-      makePlayer({ id: "p2", name: "Maya", weeklyCoins: 20 }),
+      makePlayer({ id: "p1", name: "Alex" }),
+      makePlayer({ id: "p2", name: "Maya" }),
     ];
-    renderKioskHome(players);
+    renderKioskHome(players, vi.fn(), vi.fn(), [earnedNow("p1", 5), earnedNow("p2", 20)]);
+    expect(screen.getByText("20🪙")).toBeInTheDocument();
+    expect(screen.getByText("20 this week")).toBeInTheDocument();
+    expect(screen.getByText("5 this week")).toBeInTheDocument();
     // Maya and Alex appear in both hero cards and leaderboard — use getAllByText
     expect(screen.getAllByText("Maya").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Alex").length).toBeGreaterThan(0);
@@ -153,8 +163,8 @@ describe("KioskHome", () => {
 
   it("leaderboard shows 'No activity yet this week' when all weeklyCoins are 0", () => {
     const players = [
-      makePlayer({ id: "p1", name: "Alex", weeklyCoins: 0 }),
-      makePlayer({ id: "p2", name: "Maya", weeklyCoins: 0 }),
+      makePlayer({ id: "p1", name: "Alex" }),
+      makePlayer({ id: "p2", name: "Maya" }),
     ];
     renderKioskHome(players);
     expect(screen.getByText("No activity yet this week")).toBeInTheDocument();
@@ -170,7 +180,7 @@ describe("KioskHome", () => {
   });
 
   it("player card shows coin balance", () => {
-    const player = makePlayer({ id: "p1", name: "Alex", coins: 42, weeklyCoins: 0 });
+    const player = makePlayer({ id: "p1", name: "Alex", coins: 42 });
     renderKioskHome([player]);
     // coins: 42 — displayed in the hero card coin row
     expect(screen.getByText("42")).toBeInTheDocument();

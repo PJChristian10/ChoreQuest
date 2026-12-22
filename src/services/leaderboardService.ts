@@ -1,4 +1,6 @@
 import type { Player } from "../models/player.js";
+import type { QuestClaim } from "../models/quest.js";
+import { familyWeekStart } from "../utils/familyTime.js";
 
 // ---------------------------------------------------------------------------
 // Public result types
@@ -15,10 +17,28 @@ export interface RankPlayersResult {
   readonly entries: readonly LeaderboardEntry[];
 }
 
-export interface ResetWeeklyResult {
-  readonly players: readonly Player[];
-  readonly winners: readonly Player[];
-  readonly bonusAwarded: number;
+
+// ---------------------------------------------------------------------------
+// weeklyCoinsByPlayer
+// ---------------------------------------------------------------------------
+
+/**
+ * Coins each player earned from chores done this week (Sunday-based, US
+ * Eastern), keyed by player id. Derived from approved claims rather than
+ * stored, so it "resets" by itself at midnight on Sunday and every device
+ * agrees on it. A claim counts in the week the chore was done (claimedAt).
+ */
+export function weeklyCoinsByPlayer(
+  claims: readonly QuestClaim[],
+  now: Date
+): ReadonlyMap<string, number> {
+  const thisWeek = familyWeekStart(now);
+  const totals = new Map<string, number>();
+  for (const c of claims) {
+    if (c.status !== "approved" || familyWeekStart(c.claimedAt) !== thisWeek) continue;
+    totals.set(c.playerId, (totals.get(c.playerId) ?? 0) + c.coinsAwarded);
+  }
+  return totals;
 }
 
 // ---------------------------------------------------------------------------
@@ -34,24 +54,24 @@ function rankBadgeForRank(rank: number): "crown" | "silver" | "bronze" | null {
 
 /**
  * Assigns standard competition ranks (1, 2, 2, 4 — not dense 1, 2, 2, 3)
- * to a list of players sorted by weeklyCoins descending.
+ * to a list of players sorted by weekly coins descending.
  *
  * Tied players receive the same rank. The next distinct rank is the position
  * after all tied players (i.e. skip ranks equal to the size of each tie group).
  */
 function assignRanks(
-  sorted: readonly Player[]
-): readonly { player: Player; rank: number }[] {
-  const result: { player: Player; rank: number }[] = [];
+  sorted: readonly { player: Player; weeklyCoins: number }[]
+): readonly { player: Player; rank: number; weeklyCoins: number }[] {
+  const result: { player: Player; rank: number; weeklyCoins: number }[] = [];
   let currentRank = 1;
 
   for (let i = 0; i < sorted.length; i++) {
-    const player = sorted[i]!;
+    const entry = sorted[i]!;
     // On the first element of a new group, set currentRank to position (i + 1)
-    if (i > 0 && sorted[i - 1]!.weeklyCoins !== player.weeklyCoins) {
+    if (i > 0 && sorted[i - 1]!.weeklyCoins !== entry.weeklyCoins) {
       currentRank = i + 1;
     }
-    result.push({ player, rank: currentRank });
+    result.push({ ...entry, rank: currentRank });
   }
 
   return result;
@@ -61,56 +81,23 @@ function assignRanks(
 // rankPlayers
 // ---------------------------------------------------------------------------
 
-export function rankPlayers(players: readonly Player[]): RankPlayersResult {
-  const sorted = [...players].sort((a, b) => b.weeklyCoins - a.weeklyCoins);
+export function rankPlayers(
+  players: readonly Player[],
+  claims: readonly QuestClaim[],
+  now: Date
+): RankPlayersResult {
+  const weekly = weeklyCoinsByPlayer(claims, now);
+  const sorted = players
+    .map((player) => ({ player, weeklyCoins: weekly.get(player.id) ?? 0 }))
+    .sort((a, b) => b.weeklyCoins - a.weeklyCoins);
   const ranked = assignRanks(sorted);
 
-  const entries: LeaderboardEntry[] = ranked.map(({ player, rank }) => ({
+  const entries: LeaderboardEntry[] = ranked.map(({ player, rank, weeklyCoins }) => ({
     player,
     rank,
     rankBadge: rankBadgeForRank(rank),
-    weeklyCoins: player.weeklyCoins,
+    weeklyCoins,
   }));
 
   return { entries };
-}
-
-// ---------------------------------------------------------------------------
-// resetWeekly
-// ---------------------------------------------------------------------------
-
-export function resetWeekly(
-  players: readonly Player[],
-  bonusAmount: number
-): ResetWeeklyResult {
-  if (players.length === 0) {
-    return { players: [], winners: [], bonusAwarded: 0 };
-  }
-
-  const maxWeeklyCoins = Math.max(...players.map((p) => p.weeklyCoins));
-  const hasActivity = maxWeeklyCoins > 0;
-
-  // Identify winners (original references, before any mutation)
-  const winners: Player[] = hasActivity
-    ? players.filter((p) => p.weeklyCoins === maxWeeklyCoins)
-    : [];
-
-  const winnerIds = new Set(winners.map((w) => w.id));
-
-  // Build updated players: award bonus to winners, reset weeklyCoins for all
-  const updatedPlayers: Player[] = players.map((player) => {
-    const isWinner = winnerIds.has(player.id);
-    const bonusToApply = isWinner && hasActivity ? bonusAmount : 0;
-
-    return {
-      ...player,
-      coins: player.coins + bonusToApply,
-      lifetimeCoins: player.lifetimeCoins + bonusToApply,
-      weeklyCoins: 0,
-    };
-  });
-
-  const bonusAwarded = hasActivity ? bonusAmount : 0;
-
-  return { players: updatedPlayers, winners, bonusAwarded };
 }

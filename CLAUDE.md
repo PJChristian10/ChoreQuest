@@ -66,7 +66,7 @@ src/
 
 supabase/
 ├── schema.sql                 # Full schema + RLS policies (all tables keyed by family_id)
-└── migrations/                # Incremental migrations (sync_codes, family_members, sync-code hardening)
+└── migrations/                # Incremental migrations (sync_codes, family_members, sync-code hardening, atomic balances)
 ```
 
 ---
@@ -92,6 +92,7 @@ interface GameState {
 3. Every `dispatch()` call hits `gameReducer` → returns a new `GameState` → auto-saved to `localStorage`
 4. `localStorage.ts` handles serialization including Date revival (ISO strings → `Date` objects)
 5. `GameProvider`'s wrapped `dispatch` also calls `syncAction(action, nextState, familyId)`, which writes only the rows that action touched. Sync failures are logged and non-fatal.
+6. **Balances (XP, coins, streak, stock) are never written from a device's local copy.** `APPROVE_QUEST`, `REDEEM_REWARD` and `ADJUST_COINS` sync through the atomic RPCs `approve_claim`, `redeem_reward` and `adjust_player_coins` (SECURITY INVOKER, so RLS applies). `UPDATE_PLAYER` writes profile columns only. The reducer's result is an optimistic preview; the realtime reload brings in the server's truth.
 
 ### Supabase sync
 - **Auth → family:** `onAuthStateChange` in `GameProvider` sets `familyId` = the signed-in user's `auth.uid()`, unless a device joined another family via sync code (`loadFamilyId()` override).
@@ -113,7 +114,7 @@ Initial screen determined by: no players + no parentConfig → `"setup"`, no pla
 
 ### Player
 - `xp` / `lifetimeXP` — `xp` can decrease via future mechanics; `lifetimeXP` never decreases; drives `level`
-- `coins` / `lifetimeCoins` / `weeklyCoins` — weekly resets to 0 every Sunday via `RESET_WEEKLY`
+- `coins` / `lifetimeCoins` — there is no stored weekly total: "coins this week" is derived by `weeklyCoinsByPlayer(claims, now)` from approved claims whose `claimedAt` is in the current Eastern week, so it resets itself at Sunday midnight
 - `streak` / `longestStreak` — daily consecutive quest completions; "On a Roll" at streak ≥ 3
 - `lastActivityDate` — `"YYYY-MM-DD"` string in the family's time zone (US Eastern), used for streak arithmetic
 - `playerPin` — bcrypt hash (optional); absent = no PIN required for that player
@@ -178,7 +179,7 @@ Domain services (`auth`, `quest`, `reward`, `streak`, `leaderboard`, `template`)
 | `questService` | `claimQuest`, `approveQuest`, `denyQuest`, `findActiveClaim`, `isClaimCurrent`, `calculateLevel` |
 | `rewardService` | `redeemReward`, `fulfillRedemption` |
 | `streakService` | `updateStreak`, `daysBetween`, `isOnARoll` |
-| `leaderboardService` | `resetWeekly` |
+| `leaderboardService` | `rankPlayers(players, claims, now)`, `weeklyCoinsByPlayer(claims, now)` |
 | `templateService` | `getQuestTemplates`, `getRewardTemplates`, `instantiateSelectedQuests`, `instantiateSelectedRewards` |
 | `authEmailService` | `signInWithGoogle`, `sendOtp`, `verifyOtp`, `getSessionUser`, `linkEmailToAnonymous`, `signOut` (async, Supabase) |
 | `syncCodeService` | `generateSyncCode`, `consumeSyncCode` (async, Supabase) |
@@ -339,6 +340,8 @@ Use `getAvatarEmoji(key)` to render; falls back to `"👤"` for unknown keys. `A
 - **No UTC day math** (`toISOString().slice(0, 10)`, `getUTCDay`) for calendar days — days and weeks roll over at midnight US Eastern via `familyDay` / `familyWeekStart` in `utils/familyTime.ts`
 - **No direct `@supabase/supabase-js` imports** outside `lib/supabaseClient.ts`, `state/syncService.ts`, `services/authEmailService.ts`
 - **No mutation of GameState arrays** — always spread and replace
+- **No upserting whole `players` rows** to change balances, and no new balance-changing action without an atomic RPC: carry a delta, not a total
+- **No non-UUID ids**: every Supabase id column is `uuid`, so use `crypto.randomUUID()`
 - **No skipping the `isSessionActive` guard** on parent-privileged actions
 - **No `vitest` globals** — import `describe`, `it`, `expect`, `vi` explicitly
 - **No `cleanup()` omission** in component tests — call `afterEach(() => cleanup())`
@@ -357,6 +360,6 @@ Use `getAvatarEmoji(key)` to render; falls back to `"👤"` for unknown keys. `A
 | `PlayerManagementTab` | Add/edit/delete players, set PINs and avatars |
 | `QuestManagementTab` | Create/edit/delete quests, toggle active |
 | `RewardManagementTab` | Create/delete rewards, fulfill redemptions |
-| `SystemTab` | Change parent PIN, reset weekly, seed data |
+| `SystemTab` | Change parent PIN, device sync codes, export/import, seed data |
 
 Each tab folder follows the same structure: `TabName.tsx` + `TabName.module.css` + `__tests__/TabName.test.tsx`.

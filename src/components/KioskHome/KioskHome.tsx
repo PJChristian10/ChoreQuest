@@ -8,6 +8,8 @@ import { ParentPinEntry } from "../ParentPinEntry/ParentPinEntry.js";
 import { verifyPlayerPin, verifyPin as verifyParentPin } from "../../services/authService.js";
 import { TitleBanner } from "../TitleBanner/TitleBanner.js";
 import { LevelPath } from "../LevelPath/LevelPath.js";
+import { useFamilyNow } from "../../hooks/useFamilyNow.js";
+import { weeklyCoinsByPlayer } from "../../services/leaderboardService.js";
 import styles from "./KioskHome.module.css";
 
 interface KioskHomeProps {
@@ -41,6 +43,9 @@ const STAR_POSITIONS: readonly { top: number; left: number; size: number; delay:
 
 export function KioskHome({ onPlayerUnlocked, onParentUnlocked }: KioskHomeProps): React.JSX.Element {
   const state = useGameState();
+  // Refreshes at midnight (US Eastern), so "this week" rolls over on Sunday by itself.
+  const now = useFamilyNow();
+  const weeklyCoins = useMemo(() => weeklyCoinsByPlayer(state.claims, now), [state.claims, now]);
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
   const [showParentPin, setShowParentPin] = useState(false);
 
@@ -98,6 +103,7 @@ export function KioskHome({ onPlayerUnlocked, onParentUnlocked }: KioskHomeProps
             <PlayerHeroCard
               key={player.id}
               player={player}
+              weeklyCoins={weeklyCoins.get(player.id) ?? 0}
               onClick={() => handlePlayerSelect(player.id)}
             />
           ))}
@@ -135,7 +141,7 @@ export function KioskHome({ onPlayerUnlocked, onParentUnlocked }: KioskHomeProps
       )}
 
       <LevelPath players={state.players} />
-      <LeaderboardStrip players={state.players} />
+      <LeaderboardStrip players={state.players} claims={state.claims} now={now} />
     </main>
   );
 }

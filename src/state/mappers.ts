@@ -41,7 +41,6 @@ export interface PlayerRow {
   lifetime_xp: number;
   coins: number;
   lifetime_coins: number;
-  weekly_coins: number;
   level: number;
   streak: number;
   longest_streak: number;
@@ -69,7 +68,6 @@ export function rowToPlayer(row: PlayerRow): Player {
     lifetimeXP: row.lifetime_xp,
     coins: row.coins,
     lifetimeCoins: row.lifetime_coins,
-    weeklyCoins: row.weekly_coins,
     level: row.level,
     streak: row.streak,
     longestStreak: row.longest_streak,
@@ -89,7 +87,6 @@ export function playerToRow(player: Player, familyId: string): PlayerRow {
     lifetime_xp: player.lifetimeXP,
     coins: player.coins,
     lifetime_coins: player.lifetimeCoins,
-    weekly_coins: player.weeklyCoins,
     level: player.level,
     streak: player.streak,
     longest_streak: player.longestStreak ?? 0,

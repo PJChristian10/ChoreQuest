@@ -130,6 +130,10 @@ describe("instantiateQuestTemplate", () => {
     expect(quest.id).toBeTruthy();
   });
 
+  it("uses a UUID id (Supabase id columns are uuid)", () => {
+    expect(instantiateQuestTemplate(makeQuestTemplate(), "parent", NOW).id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
   it("generates a unique id on each call", () => {
     const template = makeQuestTemplate();
     const q1 = instantiateQuestTemplate(template, "parent", NOW);

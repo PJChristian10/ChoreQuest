@@ -29,7 +29,6 @@ function makePlayer(overrides: Partial<Player> = {}): Player {
     lifetimeXP: 100,
     coins: 200,
     lifetimeCoins: 500,
-    weeklyCoins: 0,
     level: 2,
     streak: 3,
     longestStreak: 3,
@@ -60,6 +59,10 @@ describe("redeemReward — happy path", () => {
   beforeEach(() => {
     reward = makeReward({ coinCost: 50, stock: 10 });
     player = makePlayer({ coins: 200, lifetimeCoins: 500 });
+  });
+
+  it("gives the redemption a UUID id (Supabase id columns are uuid)", () => {
+    expect(redeemReward(reward, player).redemption.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 
   it("1. returns redemption with status 'pending'", () => {

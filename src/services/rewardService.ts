@@ -23,8 +23,9 @@ export interface FulfillRedemptionResult {
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** Row ids must be UUIDs: every Supabase id column is of type uuid. */
 function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  return crypto.randomUUID();
 }
 
 function assertRewardIsActive(reward: Reward): void {

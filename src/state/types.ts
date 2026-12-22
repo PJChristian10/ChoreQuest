@@ -28,7 +28,9 @@ export type GameAction =
   | { readonly type: "DENY_QUEST"; readonly claimId: string; readonly now: Date }
   | { readonly type: "REDEEM_REWARD"; readonly rewardId: string; readonly playerId: string; readonly now: Date }
   | { readonly type: "FULFILL_REDEMPTION"; readonly redemptionId: string; readonly now: Date }
-  | { readonly type: "RESET_WEEKLY"; readonly bonusAmount: number }
+  // Parent's manual coin adjustment. Carries a delta, not a total, so it
+  // syncs as an atomic increment and can't overwrite another device's change.
+  | { readonly type: "ADJUST_COINS"; readonly playerId: string; readonly delta: number; readonly now: Date }
   | { readonly type: "SET_PARENT_SESSION"; readonly session: ParentSession | null }
   | { readonly type: "TOUCH_SESSION"; readonly now: Date }
   | { readonly type: "END_SESSION" }

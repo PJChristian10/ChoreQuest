@@ -15,7 +15,6 @@ export function makePlayer(overrides: Partial<Player> = {}): Player {
     lifetimeXP: 100,
     coins: 50,
     lifetimeCoins: 50,
-    weeklyCoins: 10,
     level: 2,
     streak: 1,
     longestStreak: 1,

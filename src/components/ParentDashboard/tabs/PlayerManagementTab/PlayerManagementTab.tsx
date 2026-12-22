@@ -78,14 +78,9 @@ export function PlayerManagementTab({ onSessionExpired }: PlayerManagementTabPro
     if (player === undefined) return;
 
     const adjustment = parseInt(editState.coinAdjustment, 10) || 0;
-    const newCoins = Math.max(0, player.coins + adjustment);
-
-    const updatedPlayer: Player = {
-      ...player,
-      coins: newCoins,
-    };
-
-    guardedDispatch({ type: "UPDATE_PLAYER", player: updatedPlayer });
+    if (adjustment !== 0) {
+      guardedDispatch({ type: "ADJUST_COINS", playerId: player.id, delta: adjustment, now: new Date() });
+    }
     setEditState((prev) =>
       prev !== null ? { ...prev, coinAdjustment: "0", adjustmentReason: "" } : null
     );

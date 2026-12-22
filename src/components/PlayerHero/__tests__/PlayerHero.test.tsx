@@ -14,7 +14,6 @@ const ALEX: Player = {
   lifetimeXP: 350,
   coins: 75,
   lifetimeCoins: 90,
-  weeklyCoins: 45,
   level: 3,
   streak: 5,
   longestStreak: 12,
