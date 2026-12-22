@@ -35,7 +35,7 @@ describe("ParentDashboard", () => {
 
   it("'Pending Approvals' tab is selected by default", () => {
     renderParentDashboard();
-    const approvalsTab = screen.getByRole("tab", { name: /pending approvals/i });
+    const approvalsTab = screen.getByRole("tab", { name: /approvals/i });
     expect(approvalsTab).toHaveAttribute("aria-selected", "true");
   });
 
@@ -51,18 +51,18 @@ describe("ParentDashboard", () => {
     });
     renderParentDashboard(state);
     // Badge count "1" should appear in approvals tab
-    const approvalsTab = screen.getByRole("tab", { name: /pending approvals/i });
+    const approvalsTab = screen.getByRole("tab", { name: /approvals/i });
     expect(approvalsTab.textContent).toMatch(/1/);
   });
 
   it("clicking a tab switches the active panel", () => {
     renderParentDashboard();
     // Default is approvals panel visible
-    const questTab = screen.getByRole("tab", { name: /quest management/i });
+    const questTab = screen.getByRole("tab", { name: /quests/i });
     fireEvent.click(questTab);
     expect(questTab).toHaveAttribute("aria-selected", "true");
     // Approvals tab no longer selected
-    const approvalsTab = screen.getByRole("tab", { name: /pending approvals/i });
+    const approvalsTab = screen.getByRole("tab", { name: /approvals/i });
     expect(approvalsTab).toHaveAttribute("aria-selected", "false");
   });
 
@@ -95,13 +95,13 @@ describe("ParentDashboard", () => {
 
   it("switching to Quest Management shows quest panel", () => {
     renderParentDashboard();
-    fireEvent.click(screen.getByRole("tab", { name: /quest management/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /quests/i }));
     expect(screen.getByRole("tabpanel")).toBeInTheDocument();
   });
 
   it("switching to Activity Log shows activity log panel", () => {
     renderParentDashboard();
-    fireEvent.click(screen.getByRole("tab", { name: /activity log/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /activity/i }));
     // Should show empty log since no activity
     expect(screen.getByTestId("empty-log")).toBeInTheDocument();
   });

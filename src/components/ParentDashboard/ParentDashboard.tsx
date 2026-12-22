@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { ClipboardCheck, Swords, Gift, Users, History, Settings } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useGameState } from "../../state/GameContext.js";
 import { isSessionActive } from "../../services/authService.js";
 import { useInactivityTimer } from "../../hooks/useInactivityTimer.js";
@@ -32,13 +34,14 @@ export function ParentDashboard({ onExit }: ParentDashboardProps): React.JSX.Ele
 
   const pendingCount = state.claims.filter((c) => c.status === "pending").length;
 
-  const tabs: Array<{ id: TabId; label: string }> = [
-    { id: "approvals", label: "Pending Approvals" },
-    { id: "quests", label: "Quest Management" },
-    { id: "rewards", label: "Reward Management" },
-    { id: "players", label: "Player Management" },
-    { id: "activity", label: "Activity Log" },
-    { id: "system", label: "⚙️ System" },
+  // Short names with an icon so all six tabs fit side by side, even on a phone.
+  const tabs: Array<{ id: TabId; label: string; Icon: LucideIcon }> = [
+    { id: "approvals", label: "Approvals", Icon: ClipboardCheck },
+    { id: "quests", label: "Quests", Icon: Swords },
+    { id: "rewards", label: "Rewards", Icon: Gift },
+    { id: "players", label: "Players", Icon: Users },
+    { id: "activity", label: "Activity", Icon: History },
+    { id: "system", label: "Settings", Icon: Settings },
   ];
 
   return (
@@ -63,10 +66,13 @@ export function ParentDashboard({ onExit }: ParentDashboardProps): React.JSX.Ele
             className={styles.tabButton}
             onClick={() => setActiveTab(tab.id)}
           >
-            {tab.label}
-            {tab.id === "approvals" && pendingCount > 0 && (
-              <span className={styles.badge}>{pendingCount}</span>
-            )}
+            <span className={styles.tabIcon}>
+              <tab.Icon size={22} aria-hidden="true" />
+              {tab.id === "approvals" && pendingCount > 0 && (
+                <span className={styles.badge}>{pendingCount}</span>
+              )}
+            </span>
+            <span className={styles.tabLabel}>{tab.label}</span>
           </button>
         ))}
       </div>
