@@ -28,7 +28,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     // -----------------------------------------------------------------------
     // LOAD_STATE — replace entire state with payload
     // -----------------------------------------------------------------------
+    // The parent session is per-device and never stored in Supabase, so remote
+    // payloads always carry null. Keep this device's session, or a reload
+    // (e.g. the realtime echo of the PIN attempt just saved) logs the parent out.
     case "LOAD_STATE":
+      if (action.payload.parentSession === null && state.parentSession !== null) {
+        return { ...action.payload, parentSession: state.parentSession };
+      }
       return action.payload;
 
     // -----------------------------------------------------------------------

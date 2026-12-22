@@ -150,6 +150,34 @@ describe("LOAD_STATE", () => {
     expect(result.players).toHaveLength(1);
     expect(result.players[0]).toBe(player);
   });
+
+  it("keeps this device's parent session when the payload has none (remote reload)", () => {
+    const session: ParentSession = {
+      isActive: true,
+      createdAt: new Date("2026-03-19T10:00:00Z"),
+      lastActivityAt: new Date("2026-03-19T10:00:00Z"),
+    };
+    const local = makeState({ parentSession: session });
+    const remote = makeState({ players: [makePlayer()], parentSession: null });
+
+    const result = gameReducer(local, { type: "LOAD_STATE", payload: remote });
+
+    expect(result.parentSession).toBe(session);
+    expect(result.players).toBe(remote.players);
+  });
+
+  it("uses the payload's session when it carries one", () => {
+    const session: ParentSession = {
+      isActive: true,
+      createdAt: new Date("2026-03-19T10:00:00Z"),
+      lastActivityAt: new Date("2026-03-19T10:00:00Z"),
+    };
+    const payload = makeState({ parentSession: session });
+
+    const result = gameReducer(INITIAL_STATE, { type: "LOAD_STATE", payload });
+
+    expect(result).toBe(payload);
+  });
 });
 
 // ---------------------------------------------------------------------------
