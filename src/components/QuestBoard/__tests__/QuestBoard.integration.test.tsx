@@ -41,6 +41,37 @@ describe("QuestBoard — integration tests", () => {
     expect(screen.queryByRole("button", { name: /claim quest/i })).toBeNull();
   });
 
+  it("lets the child pick their own avatar from the board", async () => {
+    const user = userEvent.setup();
+    const state = makeGameState({
+      players: [makePlayer({ id: "player-1", name: "Cooper", avatar: "cat" })],
+      parentSession: null,
+    });
+
+    renderBoard("player-1", state);
+
+    await user.click(screen.getByRole("button", { name: "Change Cooper's avatar" }));
+    await user.click(screen.getByRole("radio", { name: /dragon/ }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Change Cooper's avatar" }).textContent).toContain("🐲");
+  });
+
+  it("tells the child to ask a parent when there are no quests yet", () => {
+    renderBoard("player-1", makeGameState({ players: [makePlayer({ id: "player-1" })], quests: [] }));
+    expect(screen.getByText("No quests yet. Ask a parent to add some!")).toBeDefined();
+  });
+
+  it("says when the filters hide every quest", async () => {
+    const user = userEvent.setup();
+    renderBoard("player-1", makeGameState({
+      players: [makePlayer({ id: "player-1" })],
+      quests: [makeQuest({ id: "q1", difficulty: 1 })],
+    }));
+    await user.selectOptions(screen.getByLabelText("Difficulty"), "3");
+    expect(screen.getByText("No quests match these filters.")).toBeDefined();
+  });
+
   it("displays available, awaiting_approval, and approved quests simultaneously", () => {
     const state = makeGameState({
       players: [makePlayer({ id: "player-1" })],

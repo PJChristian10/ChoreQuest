@@ -74,7 +74,13 @@ export function QuestBoard({
   return (
     <div className={styles.board}>
       <div className={styles.topBar}>
-        <PlayerHero player={activePlayer} onExit={onExit} />
+        <PlayerHero
+          player={activePlayer}
+          onExit={onExit}
+          onAvatarChange={(avatar) =>
+            dispatch({ type: "SET_PLAYER_AVATAR", playerId: activePlayerId, avatar })
+          }
+        />
       </div>
 
       <button
@@ -92,6 +98,14 @@ export function QuestBoard({
           availableCategories={availableCategories}
         />
       </div>
+
+      {visibleQuests.length === 0 && (
+        <p className={styles.emptyMessage}>
+          {activeQuests.length === 0
+            ? "No quests yet. Ask a parent to add some!"
+            : "No quests match these filters."}
+        </p>
+      )}
 
       <div className={styles.questGrid}>
         <ul aria-label="Quest board" className={styles.questList}>

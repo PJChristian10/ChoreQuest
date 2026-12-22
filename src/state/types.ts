@@ -42,6 +42,8 @@ export type GameAction =
   | { readonly type: "ADD_REWARD"; readonly reward: Reward }
   | { readonly type: "DELETE_REWARD"; readonly rewardId: string }
   | { readonly type: "UPDATE_PLAYER"; readonly player: Player }
+  /** A child picks their own avatar. Unguarded, and touches nothing but the avatar. */
+  | { readonly type: "SET_PLAYER_AVATAR"; readonly playerId: string; readonly avatar: string }
   | { readonly type: "DELETE_PLAYER"; readonly playerId: string; readonly now: Date }
   | { readonly type: "ADD_QUESTS_BATCH"; readonly payload: { readonly quests: readonly Quest[] } }
   | { readonly type: "ADD_REWARDS_BATCH"; readonly payload: { readonly rewards: readonly Reward[] } }

@@ -200,6 +200,26 @@ describe("syncAction", () => {
     expect(Object.keys(written).sort()).toEqual(["avatar", "name", "player_pin"]);
   });
 
+  it("SET_PLAYER_AVATAR writes only the avatar column, and only if it was applied", async () => {
+    const client = makeWriteClient();
+    mockGetSupabaseClient.mockReturnValue(client as never);
+
+    await syncAction(
+      { type: "SET_PLAYER_AVATAR", playerId: "p1", avatar: "dragon" },
+      makeGameState({ players: [makePlayer({ id: "p1", avatar: "cat" })] }), // rejected by reducer
+      FAMILY_ID
+    );
+    expect(client.from).not.toHaveBeenCalled();
+
+    await syncAction(
+      { type: "SET_PLAYER_AVATAR", playerId: "p1", avatar: "dragon" },
+      makeGameState({ players: [makePlayer({ id: "p1", avatar: "dragon" })] }),
+      FAMILY_ID
+    );
+    expect(client.from).toHaveBeenCalledWith("players");
+    expect(client.update).toHaveBeenCalledWith({ avatar: "dragon" });
+  });
+
   it("ADJUST_COINS sends a delta through adjust_player_coins, not a total", async () => {
     const client = makeWriteClient();
     mockGetSupabaseClient.mockReturnValue(client as never);

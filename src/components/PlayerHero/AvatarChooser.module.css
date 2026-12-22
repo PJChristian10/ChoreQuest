@@ -1,0 +1,69 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: var(--space-4);
+  z-index: 1000;
+}
+
+.panel {
+  margin: auto;
+  background: var(--color-surface);
+  border: 2px solid rgba(240, 192, 64, 0.4);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-raised);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 560px;
+}
+
+.heading {
+  font-family: var(--font-display);
+  color: var(--color-gold);
+  font-size: var(--text-2xl);
+  margin: 0;
+}
+
+/* Two rows of six so the whole set fits on a phone held sideways */
+.grid {
+  width: 100%;
+}
+
+.grid > div {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.closeButton {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-6);
+  background: transparent;
+  border: 2px solid var(--color-muted);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.closeButton:hover {
+  border-color: var(--color-gold);
+  color: var(--color-gold);
+}
+
+@media (max-height: 500px) {
+  .panel {
+    padding: var(--space-3) var(--space-4);
+    gap: var(--space-2);
+  }
+
+  .heading {
+    font-size: var(--text-xl);
+  }
+}

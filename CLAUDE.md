@@ -157,8 +157,9 @@ A `Quest` has **no status field**. Progress lives on each child's `QuestClaim.st
 ### Auth
 - Parent PIN: 4 digits, bcrypt-hashed (saltRounds=10 prod, 1 in tests)
 - `ParentSession` timeout: **10 minutes** (`SESSION_TIMEOUT_MS`)
-- PIN lockout: `MAX_PIN_ATTEMPTS` (5) failures → `ParentConfig.lockedUntil` = now + `PIN_LOCKOUT_DURATION_MS` (5 min). This is persisted, so a reload or a second device can't bypass it. `RECORD_PIN_ATTEMPT` is deliberately unguarded (no session exists yet).
+- PIN lockout: `MAX_PIN_ATTEMPTS` (5) failures → `ParentConfig.lockedUntil` = now + `PIN_LOCKOUT_DURATION_MS` (5 min). This is persisted, so a reload or a second device can't bypass it. `RECORD_PIN_ATTEMPT` is deliberately unguarded (no session exists yet). `SET_PLAYER_AVATAR` is also unguarded, so a child can pick their own avatar from the Quest Board; it changes only `avatar`, only to a key in `AVATAR_OPTIONS`, and syncs just that column.
 - Family identity: Supabase Auth (Google OAuth primary, email OTP fallback). `auth.uid()` is the `family_id`
+- The parent session is per-device and never synced: `LOAD_STATE` keeps the local session when the payload has none, so a realtime reload doesn't log the parent out
 - Privileged actions (`APPROVE_QUEST`, `DENY_QUEST`, `DELETE_PLAYER`, etc.) check `isSessionActive(session, new Date())` inside the reducer
 - Inactivity timer in UI: **60 seconds** → force return to kiosk screen
 

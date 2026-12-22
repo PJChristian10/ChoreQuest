@@ -86,4 +86,47 @@ describe("PlayerHero", () => {
     fireEvent.click(screen.getByRole("button", { name: /exit to home/i }));
     expect(onExit).toHaveBeenCalledOnce();
   });
+
+  it("shows the player's avatar emoji when they have one", () => {
+    render(<PlayerHero player={{ ...ALEX, avatar: "dragon" }} />);
+    expect(screen.getByLabelText("Alex's avatar").textContent).toBe("🐲");
+  });
+
+  it("has no avatar button unless onAvatarChange is given", () => {
+    render(<PlayerHero player={ALEX} />);
+    expect(screen.queryByRole("button", { name: /change alex's avatar/i })).toBeNull();
+  });
+
+  it("lets the child pick a new avatar, then closes the chooser", () => {
+    const onAvatarChange = vi.fn();
+    render(<PlayerHero player={{ ...ALEX, avatar: "cat" }} onAvatarChange={onAvatarChange} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Change Alex's avatar" }));
+    expect(screen.getByRole("dialog", { name: "Pick Alex's avatar" })).toBeDefined();
+    expect(screen.getByRole("radio", { name: /cat/ }).getAttribute("aria-checked")).toBe("true");
+
+    fireEvent.click(screen.getByRole("radio", { name: /dragon/ }));
+    expect(onAvatarChange).toHaveBeenCalledWith("dragon");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("closes without changing anything via the button, Escape or the backdrop", () => {
+    const onAvatarChange = vi.fn();
+    render(<PlayerHero player={ALEX} onAvatarChange={onAvatarChange} />);
+    const open = () => fireEvent.click(screen.getByRole("button", { name: "Change Alex's avatar" }));
+
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Keep this one" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    open();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    open();
+    fireEvent.click(screen.getByRole("dialog"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    expect(onAvatarChange).not.toHaveBeenCalled();
+  });
 });

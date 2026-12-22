@@ -897,3 +897,30 @@ describe("ADD_REWARDS_BATCH", () => {
     expect(result.redemptions).toBe(state.redemptions);
   });
 });
+
+// ---------------------------------------------------------------------------
+// SET_PLAYER_AVATAR
+// ---------------------------------------------------------------------------
+
+describe("SET_PLAYER_AVATAR", () => {
+  it("lets a child change their own avatar without a parent session", () => {
+    const player = makePlayer({ id: "p1", avatar: "cat" });
+    const state = makeState({ players: [player], parentSession: null });
+
+    const result = gameReducer(state, { type: "SET_PLAYER_AVATAR", playerId: "p1", avatar: "dragon" });
+
+    expect(result.players[0]!.avatar).toBe("dragon");
+    expect({ ...result.players[0], avatar: "cat" }).toEqual(player);
+  });
+
+  it("ignores avatars that aren't on the list", () => {
+    const state = makeState({ players: [makePlayer({ id: "p1", avatar: "cat" })] });
+    expect(gameReducer(state, { type: "SET_PLAYER_AVATAR", playerId: "p1", avatar: "skull" })).toBe(state);
+  });
+
+  it("ignores unknown players and unchanged avatars", () => {
+    const state = makeState({ players: [makePlayer({ id: "p1", avatar: "cat" })] });
+    expect(gameReducer(state, { type: "SET_PLAYER_AVATAR", playerId: "nobody", avatar: "dog" })).toBe(state);
+    expect(gameReducer(state, { type: "SET_PLAYER_AVATAR", playerId: "p1", avatar: "cat" })).toBe(state);
+  });
+});

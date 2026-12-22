@@ -22,6 +22,43 @@
   flex-shrink: 0;
 }
 
+.avatarEmoji {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+/* Tappable avatar: the child picks a new one */
+.avatarButton {
+  position: relative;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.avatarButton:hover,
+.avatarButton:focus-visible {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 3px rgba(240, 192, 64, 0.35);
+}
+
+.editBadge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-gold);
+  color: var(--color-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--color-surface);
+}
+
 .info {
   flex: 1;
   display: flex;
@@ -104,5 +141,9 @@
 
   .name {
     font-size: var(--text-base);
+  }
+
+  .avatarEmoji {
+    font-size: 1.5rem;
   }
 }

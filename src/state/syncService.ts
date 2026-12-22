@@ -161,6 +161,16 @@ export async function syncAction(
         }
         break;
       }
+      case "SET_PLAYER_AVATAR": {
+        const p = nextState.players.find((x) => x.id === action.playerId);
+        if (p && p.avatar === action.avatar) {
+          logIfError(action.type, "players update", await client
+            .from("players")
+            .update({ avatar: action.avatar })
+            .eq("id", p.id));
+        }
+        break;
+      }
       case "ADJUST_COINS": {
         logIfError(action.type, "adjust_player_coins rpc", await client.rpc("adjust_player_coins", {
           p_player_id: action.playerId,

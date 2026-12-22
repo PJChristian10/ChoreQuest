@@ -1,24 +1,46 @@
+import { useState } from "react";
+import { Pencil } from "lucide-react";
 import type { Player } from "../../models/player.js";
 import { getLevelTitle, getXpProgress } from "../../utils/playerUtils.js";
+import { AVATAR_OPTIONS, getAvatarEmoji, type AvatarKey } from "../../utils/avatarUtils.js";
+import { AvatarChooser } from "./AvatarChooser.js";
 import styles from "./PlayerHero.module.css";
 
 interface PlayerHeroProps {
-  player: Player;
-  onExit?: () => void;
+  readonly player: Player;
+  readonly onExit?: () => void;
+  /** When given, the avatar becomes a button that lets the child pick a new one. */
+  readonly onAvatarChange?: (key: AvatarKey) => void;
 }
 
-export function PlayerHero({ player, onExit }: PlayerHeroProps): React.JSX.Element {
+export function PlayerHero({ player, onExit, onAvatarChange }: PlayerHeroProps): React.JSX.Element {
   const progress = getXpProgress(player);
   const levelTitle = getLevelTitle(player.level);
+  const [choosing, setChoosing] = useState(false);
+  const hasAvatar = AVATAR_OPTIONS.some((o) => o.key === player.avatar);
+  const avatarFace = hasAvatar
+    ? <span className={styles.avatarEmoji}>{getAvatarEmoji(player.avatar ?? "")}</span>
+    : (player.name[0]?.toUpperCase() ?? "?");
 
   return (
     <div className={styles.hero}>
-      <div
-        className={styles.avatar}
-        aria-label={`${player.name}'s avatar`}
-      >
-        {player.name[0]?.toUpperCase() ?? "?"}
-      </div>
+      {onAvatarChange === undefined ? (
+        <div className={styles.avatar} aria-label={`${player.name}'s avatar`}>
+          {avatarFace}
+        </div>
+      ) : (
+        <button
+          type="button"
+          className={`${styles.avatar} ${styles.avatarButton}`}
+          aria-label={`Change ${player.name}'s avatar`}
+          onClick={() => setChoosing(true)}
+        >
+          {avatarFace}
+          <span className={styles.editBadge} aria-hidden="true">
+            <Pencil size={12} />
+          </span>
+        </button>
+      )}
 
       <div className={styles.info}>
         <h2 className={styles.name}>{player.name}</h2>
@@ -68,6 +90,15 @@ export function PlayerHero({ player, onExit }: PlayerHeroProps): React.JSX.Eleme
         >
           Exit
         </button>
+      )}
+
+      {choosing && onAvatarChange !== undefined && (
+        <AvatarChooser
+          playerName={player.name}
+          current={player.avatar}
+          onChoose={onAvatarChange}
+          onClose={() => setChoosing(false)}
+        />
       )}
     </div>
   );
