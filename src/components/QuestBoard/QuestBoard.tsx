@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Sparkles } from "lucide-react";
 import { useGameState, useGameDispatch } from "../../state/GameContext.js";
 import { QuestCard } from "../QuestCard/index.js";
 import { findActiveClaim } from "../../services/questService.js";
@@ -6,6 +7,8 @@ import { FilterSortBar } from "../FilterSortBar/FilterSortBar.js";
 import { PlayerHero } from "../PlayerHero/PlayerHero.js";
 import { PlayerSwitcher } from "../PlayerSwitcher/PlayerSwitcher.js";
 import { RewardShop } from "../RewardShop/RewardShop.js";
+import { CollectionShelf } from "../CollectionShelf/CollectionShelf.js";
+import { collectionStats, playerCollection, showcaseCollectible } from "../../services/collectionService.js";
 import { useFamilyNow } from "../../hooks/useFamilyNow.js";
 import {
   DEFAULT_FILTER_SORT,
@@ -31,6 +34,7 @@ export function QuestBoard({
   const [filterSortOptions, setFilterSortOptions] =
     useState<QuestFilterSortOptions>(DEFAULT_FILTER_SORT);
   const [showRewardShop, setShowRewardShop] = useState(false);
+  const [showCollection, setShowCollection] = useState(false);
   // Re-renders at midnight (US Eastern) so daily chores come back on their own.
   const now = useFamilyNow();
 
@@ -62,6 +66,10 @@ export function QuestBoard({
     );
   }
 
+  const stats = collectionStats(activePlayer, state.claims, state.redemptions);
+  const collection = playerCollection(stats);
+  const earnedCount = collection.filter((e) => e.earned).length;
+
   const activeQuests = state.quests.filter((q) => q.isActive !== false);
   // Chores already finished this period sink below the ones still to do
   // (stable, so the chosen sort order holds within each group). Chores waiting
@@ -77,19 +85,33 @@ export function QuestBoard({
         <PlayerHero
           player={activePlayer}
           onExit={onExit}
+          showcase={showcaseCollectible(stats)}
           onAvatarChange={(avatar) =>
             dispatch({ type: "SET_PLAYER_AVATAR", playerId: activePlayerId, avatar })
           }
         />
       </div>
 
-      <button
-        aria-label="Open Reward Shop"
-        onClick={() => setShowRewardShop(true)}
-        className={styles.shopButton}
-      >
-        Reward Shop
-      </button>
+      <div className={styles.actions}>
+        <button
+          aria-label={`Open my collection, ${earnedCount} of ${collection.length} collected`}
+          onClick={() => setShowCollection(true)}
+          className={styles.collectionButton}
+        >
+          <Sparkles size={18} aria-hidden="true" />
+          <span className={styles.collectionLabel}>Collection</span>
+          <span className={styles.collectionCount}>
+            {earnedCount}/{collection.length}
+          </span>
+        </button>
+        <button
+          aria-label="Open Reward Shop"
+          onClick={() => setShowRewardShop(true)}
+          className={styles.shopButton}
+        >
+          Reward Shop
+        </button>
+      </div>
 
       <div className={styles.filters}>
         <FilterSortBar
@@ -138,6 +160,14 @@ export function QuestBoard({
           onSelect={onPlayerSelect}
         />
       </div>
+
+      {showCollection && (
+        <CollectionShelf
+          playerName={activePlayer.name}
+          entries={collection}
+          onClose={() => setShowCollection(false)}
+        />
+      )}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { redeemReward, fulfillRedemption } from "../services/rewardService.js";
 import { updateStreak } from "../services/streakService.js";
 import { isSessionActive, recordPinAttempt } from "../services/authService.js";
 import { familyDay } from "../utils/familyTime.js";
-import { AVATAR_OPTIONS } from "../utils/avatarUtils.js";
+import { canUseAvatar } from "../utils/avatarUtils.js";
 
 // ---------------------------------------------------------------------------
 // INITIAL_STATE
@@ -304,9 +304,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     // SET_PLAYER_AVATAR — a child picks their own avatar (no parent session)
     // -----------------------------------------------------------------------
     case "SET_PLAYER_AVATAR": {
-      if (!AVATAR_OPTIONS.some((o) => o.key === action.avatar)) return state;
       const target = state.players.find((p) => p.id === action.playerId);
       if (target === undefined || target.avatar === action.avatar) return state;
+      // Basic avatars are open to all; legendary ones need the level first.
+      if (!canUseAvatar(action.avatar, target.level)) return state;
       return {
         ...state,
         players: state.players.map((p) =>

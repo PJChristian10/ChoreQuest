@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Pencil } from "lucide-react";
 import type { Player } from "../../models/player.js";
 import { getLevelTitle, getXpProgress } from "../../utils/playerUtils.js";
-import { AVATAR_OPTIONS, getAvatarEmoji, type AvatarKey } from "../../utils/avatarUtils.js";
+import { AVATAR_OPTIONS, LEGENDARY_AVATARS, getAvatarEmoji } from "../../utils/avatarUtils.js";
+import type { Collectible } from "../../data/collectibles.js";
 import { AvatarChooser } from "./AvatarChooser.js";
 import styles from "./PlayerHero.module.css";
 
@@ -10,14 +11,16 @@ interface PlayerHeroProps {
   readonly player: Player;
   readonly onExit?: () => void;
   /** When given, the avatar becomes a button that lets the child pick a new one. */
-  readonly onAvatarChange?: (key: AvatarKey) => void;
+  readonly onAvatarChange?: (key: string) => void;
+  /** The rarest collectible the child has earned, shown beside their name. */
+  readonly showcase?: Collectible | null;
 }
 
-export function PlayerHero({ player, onExit, onAvatarChange }: PlayerHeroProps): React.JSX.Element {
+export function PlayerHero({ player, onExit, onAvatarChange, showcase }: PlayerHeroProps): React.JSX.Element {
   const progress = getXpProgress(player);
   const levelTitle = getLevelTitle(player.level);
   const [choosing, setChoosing] = useState(false);
-  const hasAvatar = AVATAR_OPTIONS.some((o) => o.key === player.avatar);
+  const hasAvatar = [...AVATAR_OPTIONS, ...LEGENDARY_AVATARS].some((o) => o.key === player.avatar);
   const avatarFace = hasAvatar
     ? <span className={styles.avatarEmoji}>{getAvatarEmoji(player.avatar ?? "")}</span>
     : (player.name[0]?.toUpperCase() ?? "?");
@@ -43,7 +46,14 @@ export function PlayerHero({ player, onExit, onAvatarChange }: PlayerHeroProps):
       )}
 
       <div className={styles.info}>
-        <h2 className={styles.name}>{player.name}</h2>
+        <div className={styles.nameRow}>
+          <h2 className={styles.name}>{player.name}</h2>
+          {showcase != null && (
+            <span className={styles.showcase} title={showcase.name} aria-label={`Showing off: ${showcase.name}`} role="img">
+              {showcase.emoji}
+            </span>
+          )}
+        </div>
         <span className={styles.levelTitle}>{levelTitle}</span>
 
         <div
@@ -96,6 +106,7 @@ export function PlayerHero({ player, onExit, onAvatarChange }: PlayerHeroProps):
         <AvatarChooser
           playerName={player.name}
           current={player.avatar}
+          level={player.level}
           onChoose={onAvatarChange}
           onClose={() => setChoosing(false)}
         />

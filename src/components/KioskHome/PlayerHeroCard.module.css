@@ -1,4 +1,5 @@
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -25,6 +26,16 @@
 
 .card:active {
   transform: scale(1.01);
+}
+
+/* Their rarest collectible, worn like a badge */
+.showcase {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  font-size: var(--text-2xl);
+  line-height: 1;
+  filter: drop-shadow(0 0 6px rgba(240, 192, 64, 0.6));
 }
 
 .avatarEmoji {

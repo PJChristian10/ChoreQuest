@@ -56,6 +56,15 @@ describe("KioskHome", () => {
     expect(screen.getByRole("button", { name: "Sam" })).toBeInTheDocument();
   });
 
+  it("shows each child's rarest collectible on their card", () => {
+    renderKioskHome([
+      makePlayer({ id: "p1", name: "Alex", lifetimeXP: 1000 }),
+      makePlayer({ id: "p2", name: "Maya", lifetimeXP: 0, lifetimeCoins: 0, streak: 0, longestStreak: 0 }),
+    ]);
+    expect(screen.getByRole("button", { name: "Alex" })).toHaveTextContent("💎");
+    expect(screen.getByRole("button", { name: "Maya" })).not.toHaveTextContent("💎");
+  });
+
   it("tapping player without PIN calls onPlayerUnlocked directly", () => {
     const onPlayerUnlocked = vi.fn();
     const player = makePlayer({ id: "p1", name: "Alex" }); // no playerPin

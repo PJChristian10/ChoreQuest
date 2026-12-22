@@ -18,7 +18,8 @@ src/
 ├── lib/
 │   └── supabaseClient.ts      # getSupabaseClient() singleton — null when env vars unset
 ├── data/
-│   └── templates.ts           # Quest / reward templates for the setup wizard
+│   ├── templates.ts           # Quest / reward templates for the setup wizard and dashboard
+│   └── collectibles.ts        # Squishies & gems earned at milestones (pure data)
 ├── models/                    # TypeScript interfaces only — no executable code
 │   ├── player.ts
 │   ├── quest.ts
@@ -39,6 +40,7 @@ src/
 │   ├── streakService.ts
 │   ├── leaderboardService.ts
 │   ├── templateService.ts     # Instantiate quests/rewards from templates
+│   ├── collectionService.ts   # Which collectibles a child has earned (derived, never stored)
 │   ├── authEmailService.ts    # Supabase Auth: Google OAuth, email OTP, sign-out
 │   └── syncCodeService.ts     # 8-char server-issued codes (15 min) to link another device to a family
 ├── components/
@@ -52,7 +54,7 @@ src/
 │   ├── useInactivityTimer.ts  # 60s idle → return to kiosk
 │   └── useFamilyNow.ts        # current time, refreshed at Eastern midnight
 ├── utils/
-│   ├── avatarUtils.ts         # AVATAR_OPTIONS, AvatarKey, getAvatarEmoji
+│   ├── avatarUtils.ts         # AVATAR_OPTIONS, LEGENDARY_AVATARS, getAvatarEmoji, canUseAvatar
 │   ├── playerUtils.ts
 │   ├── familyTime.ts          # FAMILY_TIME_ZONE (America/New_York), familyDay, familyWeekStart
 │   ├── questArtUtils.ts       # ART_DEFINITIONS, getQuestArtByKey
@@ -157,7 +159,7 @@ A `Quest` has **no status field**. Progress lives on each child's `QuestClaim.st
 ### Auth
 - Parent PIN: 4 digits, bcrypt-hashed (saltRounds=10 prod, 1 in tests)
 - `ParentSession` timeout: **10 minutes** (`SESSION_TIMEOUT_MS`)
-- PIN lockout: `MAX_PIN_ATTEMPTS` (5) failures → `ParentConfig.lockedUntil` = now + `PIN_LOCKOUT_DURATION_MS` (5 min). This is persisted, so a reload or a second device can't bypass it. `RECORD_PIN_ATTEMPT` is deliberately unguarded (no session exists yet). `SET_PLAYER_AVATAR` is also unguarded, so a child can pick their own avatar from the Quest Board; it changes only `avatar`, only to a key in `AVATAR_OPTIONS`, and syncs just that column.
+- PIN lockout: `MAX_PIN_ATTEMPTS` (5) failures → `ParentConfig.lockedUntil` = now + `PIN_LOCKOUT_DURATION_MS` (5 min). This is persisted, so a reload or a second device can't bypass it. `RECORD_PIN_ATTEMPT` is deliberately unguarded (no session exists yet). `SET_PLAYER_AVATAR` is also unguarded, so a child can pick their own avatar from the Quest Board; it changes only `avatar`, only to a key `canUseAvatar(key, player.level)` allows (any basic avatar, or a legendary one the child has reached the level for), and syncs just that column.
 - Family identity: Supabase Auth (Google OAuth primary, email OTP fallback). `auth.uid()` is the `family_id`
 - The parent session is per-device and never synced: `LOAD_STATE` keeps the local session when the payload has none, so a realtime reload doesn't log the parent out
 - Privileged actions (`APPROVE_QUEST`, `DENY_QUEST`, `DELETE_PLAYER`, etc.) check `isSessionActive(session, new Date())` inside the reducer
@@ -182,6 +184,7 @@ Domain services (`auth`, `quest`, `reward`, `streak`, `leaderboard`, `template`)
 | `streakService` | `updateStreak`, `daysBetween`, `isOnARoll` |
 | `leaderboardService` | `rankPlayers(players, claims, now)`, `weeklyCoinsByPlayer(claims, now)` |
 | `templateService` | `getQuestTemplates`, `getRewardTemplates`, `instantiateSelectedQuests`, `instantiateSelectedRewards` |
+| `collectionService` | `collectionStats(player, claims, redemptions)`, `playerCollection`, `showcaseCollectible`, `collectibleGoalText` |
 | `authEmailService` | `signInWithGoogle`, `sendOtp`, `verifyOtp`, `getSessionUser`, `linkEmailToAnonymous`, `signOut` (async, Supabase) |
 | `syncCodeService` | `generateSyncCode`, `consumeSyncCode` (async, Supabase) |
 
@@ -202,6 +205,8 @@ Reference via CSS custom properties (available globally from `:root`):
 | `--color-green` | `#7EC84A` | Success / complete |
 | `--color-text` | `#F5F0E8` | Body text |
 | `--color-muted` | `#8A9BB5` | Metadata, labels |
+| `--color-rare` | `#5AA9F0` | Rare collectibles (blue) |
+| `--color-epic` | `#B57CF0` | Epic collectibles (purple) |
 | `--font-display` | Cinzel Decorative, serif | Titles, ranks, quest names |
 | `--font-body` | Nunito, sans-serif | Body, labels, buttons |
 | `--touch-min` | `60px` | Min button size (WCAG + children) |
@@ -314,7 +319,13 @@ Reducer `switch` cases always return `{ ...state, field: newValue }`.
 ```
 cat · dog · lion · frog · panda · fox · bear · tiger · butterfly · unicorn · dragon · eagle
 ```
-Use `getAvatarEmoji(key)` to render; falls back to `"👤"` for unknown keys. `AvatarKey` is a string union derived from `AVATAR_OPTIONS`.
+Plus 9 **legendary heroes** (`LEGENDARY_AVATARS`), one unlocking at each level 2–10: trex · shark · ninja · wizard · superhero · robot · mermaid · alien · grand_dragon. Children pick their avatar by tapping it on the Quest Board; locked heroes show the level needed. `canUseAvatar(key, level)` is the rule the reducer enforces.
+
+Use `getAvatarEmoji(key)` to render (covers both lists); falls back to `"👤"` for unknown keys. `AvatarKey` is a string union derived from `AVATAR_OPTIONS` only.
+
+## Collection
+
+16 squishies, charms and gems (`data/collectibles.ts`) earned at milestones: chores approved, best streak, lifetime XP, lifetime coins, rewards redeemed. They are **derived** by `collectionService` from the player, claims and redemptions, never stored, so they need no sync and can't drift. The rarest one earned (`showcaseCollectible`) is shown beside the child's name on the Quest Board and on their kiosk card; the Collection button opens the shelf, with mystery boxes and progress for the rest.
 
 ---
 

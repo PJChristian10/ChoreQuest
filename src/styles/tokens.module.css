@@ -15,6 +15,8 @@
   --color-green:    #7EC84A;  /* Green — success / complete      */
   --color-text:     #F5F0E8;  /* Warm off-white — body text      */
   --color-muted:    #8A9BB5;  /* Muted — metadata, labels        */
+  --color-rare:     #5AA9F0;  /* Blue — rare collectibles        */
+  --color-epic:     #B57CF0;  /* Purple — epic collectibles      */
   --color-white:    #FFFFFF;  /* Pure white — text on saturated accent buttons */
   --color-danger:       #E84A4A;  /* Destructive actions (delete, reset) */
   --color-danger-hover: #c93837;  /* Hover/active state for danger buttons */

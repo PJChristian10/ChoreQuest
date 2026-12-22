@@ -10,6 +10,7 @@ import { TitleBanner } from "../TitleBanner/TitleBanner.js";
 import { LevelPath } from "../LevelPath/LevelPath.js";
 import { useFamilyNow } from "../../hooks/useFamilyNow.js";
 import { weeklyCoinsByPlayer } from "../../services/leaderboardService.js";
+import { collectionStats, showcaseCollectible } from "../../services/collectionService.js";
 import styles from "./KioskHome.module.css";
 
 interface KioskHomeProps {
@@ -104,6 +105,7 @@ export function KioskHome({ onPlayerUnlocked, onParentUnlocked }: KioskHomeProps
               key={player.id}
               player={player}
               weeklyCoins={weeklyCoins.get(player.id) ?? 0}
+              showcase={showcaseCollectible(collectionStats(player, state.claims, state.redemptions))}
               onClick={() => handlePlayerSelect(player.id)}
             />
           ))}

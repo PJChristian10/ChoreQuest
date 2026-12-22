@@ -129,4 +129,27 @@ describe("PlayerHero", () => {
 
     expect(onAvatarChange).not.toHaveBeenCalled();
   });
+
+  it("shows legendary heroes locked above the child's level and pickable at or below it", () => {
+    const onAvatarChange = vi.fn();
+    render(<PlayerHero player={{ ...ALEX, level: 3 }} onAvatarChange={onAvatarChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Change Alex's avatar" }));
+
+    const locked = screen.getByRole("radio", { name: "Ninja, unlocks at level 4" });
+    expect(locked).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("radio", { name: /Shark/ }));
+    expect(onAvatarChange).toHaveBeenCalledWith("shark");
+  });
+
+  it("shows a legendary hero as the avatar and the showcase collectible by the name", () => {
+    render(
+      <PlayerHero
+        player={{ ...ALEX, avatar: "wizard" }}
+        showcase={{ id: "diamond", name: "Diamond", emoji: "💎", metric: "xp", goal: 1000, rarity: 3 }}
+      />
+    );
+    expect(screen.getByLabelText("Alex's avatar").textContent).toBe("🧙");
+    expect(screen.getByRole("img", { name: "Showing off: Diamond" }).textContent).toBe("💎");
+  });
 });

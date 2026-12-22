@@ -67,10 +67,23 @@
 }
 
 .name {
+  margin: 0;
   font-family: var(--font-display);
   color: var(--color-text);
   font-size: var(--text-lg);
   line-height: 1.2;
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.showcase {
+  font-size: var(--text-lg);
+  line-height: 1;
+  filter: drop-shadow(0 0 6px rgba(240, 192, 64, 0.6));
 }
 
 .levelTitle {
@@ -145,5 +158,18 @@
 
   .avatarEmoji {
     font-size: 1.5rem;
+  }
+
+  /* The 🔥 count stays; the words don't fit beside Exit */
+  .onARoll {
+    display: none;
+  }
+
+  .stats {
+    gap: var(--space-2);
+  }
+
+  .exitButton {
+    padding: 0 var(--space-3);
   }
 }

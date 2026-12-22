@@ -22,7 +22,7 @@
   align-items: center;
   gap: var(--space-4);
   width: 100%;
-  max-width: 560px;
+  max-width: 720px;
 }
 
 .heading {
@@ -32,13 +32,79 @@
   margin: 0;
 }
 
-/* Two rows of six so the whole set fits on a phone held sideways */
+/* As many per row as fit, so the whole set fits on a phone held sideways */
 .grid {
   width: 100%;
 }
 
 .grid > div {
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+}
+
+.subheading {
+  align-self: flex-start;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  color: var(--color-gold);
+  letter-spacing: 0.04em;
+}
+
+.legendaryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.legendaryButton {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 60px;
+  min-height: 60px;
+  border-radius: 12px;
+  border: 2px solid var(--color-gold);
+  background: linear-gradient(160deg, rgba(240, 192, 64, 0.22), rgba(232, 115, 74, 0.12));
+  touch-action: manipulation;
+}
+
+.legendaryEmoji {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.unlocked:hover {
+  box-shadow: 0 0 12px rgba(240, 192, 64, 0.55);
+}
+
+.selected {
+  box-shadow: 0 0 0 3px var(--color-gold);
+}
+
+.locked {
+  border-color: rgba(138, 155, 181, 0.4);
+  background: rgba(0, 0, 0, 0.25);
+  cursor: not-allowed;
+}
+
+.locked .legendaryEmoji {
+  filter: grayscale(1) brightness(0.45);
+}
+
+.lockTag {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--color-text);
+  white-space: nowrap;
 }
 
 .closeButton {

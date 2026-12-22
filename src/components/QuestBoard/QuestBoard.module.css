@@ -71,6 +71,38 @@
   background: var(--color-surface);
 }
 
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4);
+}
+
+.collectionButton {
+  min-height: var(--touch-min, 60px);
+  padding: 0 var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: var(--color-surface);
+  border: 2px solid var(--color-gold);
+  color: var(--color-gold);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.collectionButton:hover {
+  background: rgba(240, 192, 64, 0.12);
+}
+
+.collectionCount {
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: rgba(240, 192, 64, 0.18);
+  font-size: var(--text-sm);
+}
+
 .shopButton {
   min-height: var(--touch-min, 60px);
   background: var(--color-amber, #E8734A);
@@ -81,7 +113,6 @@
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
-  margin: var(--space-4, 16px);
   padding: 0 24px;
 }
 
@@ -103,10 +134,20 @@
     padding-right: 0;
   }
 
-  .shopButton {
+  .actions {
     grid-area: shop;
-    align-self: center;
     margin: var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .collectionButton,
+  .shopButton {
+    padding: 0 var(--space-3);
+  }
+
+  /* Sparkle + count only, so the header keeps room for Exit */
+  .collectionLabel {
+    display: none;
   }
 
   .filters {

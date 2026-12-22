@@ -924,3 +924,16 @@ describe("SET_PLAYER_AVATAR", () => {
     expect(gameReducer(state, { type: "SET_PLAYER_AVATAR", playerId: "p1", avatar: "cat" })).toBe(state);
   });
 });
+
+describe("SET_PLAYER_AVATAR — legendary heroes", () => {
+  it("refuses a legendary hero before its level", () => {
+    const state = makeState({ players: [makePlayer({ id: "p1", avatar: "cat", level: 4 })] });
+    expect(gameReducer(state, { type: "SET_PLAYER_AVATAR", playerId: "p1", avatar: "wizard" })).toBe(state);
+  });
+
+  it("allows it once the level is reached", () => {
+    const state = makeState({ players: [makePlayer({ id: "p1", avatar: "cat", level: 5 })] });
+    const result = gameReducer(state, { type: "SET_PLAYER_AVATAR", playerId: "p1", avatar: "wizard" });
+    expect(result.players[0]!.avatar).toBe("wizard");
+  });
+});

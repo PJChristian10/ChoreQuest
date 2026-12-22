@@ -57,6 +57,23 @@ describe("QuestBoard — integration tests", () => {
     expect(screen.getByRole("button", { name: "Change Cooper's avatar" }).textContent).toContain("🐲");
   });
 
+  it("opens the child's collection, with their rarest piece shown by their name", async () => {
+    const user = userEvent.setup();
+    renderBoard("player-1", makeGameState({
+      players: [makePlayer({ id: "player-1", name: "Cooper", lifetimeXP: 120 })],
+      claims: [makeClaim({ id: "c1", playerId: "player-1", status: "approved" })],
+    }));
+
+    // donut (first chore) + pearl shell (100 XP), both rarity 1 — pearl comes later
+    expect(screen.getByRole("img", { name: "Showing off: Pearl Shell" })).toBeDefined();
+
+    await user.click(screen.getByRole("button", { name: /open my collection, 2 of 16 collected/i }));
+    expect(screen.getByRole("dialog", { name: "Cooper's collection" })).toBeDefined();
+
+    await user.click(screen.getByRole("button", { name: "Back to quests" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("tells the child to ask a parent when there are no quests yet", () => {
     renderBoard("player-1", makeGameState({ players: [makePlayer({ id: "player-1" })], quests: [] }));
     expect(screen.getByText("No quests yet. Ask a parent to add some!")).toBeDefined();
