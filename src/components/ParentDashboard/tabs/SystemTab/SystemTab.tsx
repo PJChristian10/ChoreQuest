@@ -3,7 +3,11 @@ import { useGameState, useAuthStatus } from "../../../../state/GameContext.js";
 import { linkEmailToAnonymous } from "../../../../services/authEmailService.js";
 import { saveState, loadFamilyId, clearAll } from "../../../../state/localStorage.js";
 import { getSupabaseClient } from "../../../../lib/supabaseClient.js";
-import { generateSyncCode } from "../../../../services/syncCodeService.js";
+import {
+  generateSyncCode,
+  SYNC_CODE_EXPIRY_MINUTES,
+  SYNC_CODE_LENGTH,
+} from "../../../../services/syncCodeService.js";
 import type { GameState } from "../../../../state/types.js";
 import { familyDay } from "../../../../utils/familyTime.js";
 import styles from "./SystemTab.module.css";
@@ -215,7 +219,7 @@ export function SystemTab(): React.JSX.Element {
           then enter it on the new device: Setup Wizard → Join existing family.
         </p>
         <p className={styles.syncWarning}>
-          Each code is 6 characters, valid for 24 hours, and single-use.
+          Each code is {SYNC_CODE_LENGTH} characters, valid for {SYNC_CODE_EXPIRY_MINUTES} minutes, and single-use.
           Anyone with the code can access your family's data — only share it
           with trusted devices.
         </p>
@@ -231,7 +235,7 @@ export function SystemTab(): React.JSX.Element {
           <div className={styles.syncCodeBox}>
             <p className={styles.syncCodeLabel}>Your sync code:</p>
             <code className={styles.syncCodeText}>{syncCode}</code>
-            <p className={styles.syncCodeExpiry}>Expires in 24 hours · single-use</p>
+            <p className={styles.syncCodeExpiry}>Expires in {SYNC_CODE_EXPIRY_MINUTES} minutes · single-use</p>
             <button
               aria-label="Copy sync code"
               className={styles.syncCopyButton}
@@ -255,8 +259,8 @@ export function SystemTab(): React.JSX.Element {
         )}
         {syncCodeError === "failed" && (
           <p role="alert" className={styles.syncError}>
-            Failed to generate sync code. Make sure the sync_codes table exists
-            — run the SQL migration in your Supabase SQL editor.
+            Failed to generate sync code. Make sure the latest database migration
+            has been run in your Supabase SQL editor.
           </p>
         )}
       </div>

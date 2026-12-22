@@ -19,7 +19,7 @@ import {
   instantiateSelectedQuests,
   instantiateSelectedRewards,
 } from "../../services/templateService.js";
-import { consumeSyncCode } from "../../services/syncCodeService.js";
+import { consumeSyncCode, SYNC_CODE_EXPIRY_MINUTES, SYNC_CODE_LENGTH } from "../../services/syncCodeService.js";
 import { saveFamilyId } from "../../state/localStorage.js";
 import styles from "./SetupWizard.module.css";
 
@@ -409,7 +409,7 @@ function JoinFamilyStep({ onBack }: JoinFamilyStepProps) {
 
       if (!familyId) {
         setErrorMsg(
-          "Invalid or expired code. Generate a fresh one from the original device: Parent Dashboard → System tab → Generate Sync Code."
+          `That code didn't work. It may be mistyped or expired (codes last ${SYNC_CODE_EXPIRY_MINUTES} minutes), or there have been too many wrong tries; wait 10 minutes. Generate a fresh one on the original device: Parent Dashboard → System tab → Generate Sync Code.`
         );
         setStatus("error");
         return;
@@ -434,7 +434,7 @@ function JoinFamilyStep({ onBack }: JoinFamilyStepProps) {
       <p className={styles.stepSubheading}>
         On the original device open{" "}
         <strong>Parent Dashboard → System → Generate Sync Code</strong>, then
-        enter the 6-character code below.
+        enter the {SYNC_CODE_LENGTH}-character code below.
       </p>
 
       {errorMsg !== null && (
@@ -448,9 +448,9 @@ function JoinFamilyStep({ onBack }: JoinFamilyStepProps) {
           type="text"
           className={styles.syncCodeInput}
           value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, "").slice(0, 6))}
-          placeholder="XK4R2M"
-          maxLength={6}
+          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, "").slice(0, SYNC_CODE_LENGTH))}
+          placeholder="XK4R2MP7"
+          maxLength={SYNC_CODE_LENGTH}
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="characters"
@@ -461,7 +461,7 @@ function JoinFamilyStep({ onBack }: JoinFamilyStepProps) {
       <button
         aria-label="Join family"
         className={styles.nextButton}
-        disabled={code.trim().length < 6 || status === "loading"}
+        disabled={code.trim().length < SYNC_CODE_LENGTH || status === "loading"}
         onClick={() => {
           void handleConnect();
         }}

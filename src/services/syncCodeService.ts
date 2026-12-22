@@ -1,61 +1,48 @@
 /**
  * syncCodeService.ts
  *
- * Generates and consumes 6-character family sync codes backed by the
- * `sync_codes` Supabase table. Used to link a second device to an existing
+ * Issues and consumes 8-character family sync codes via Supabase RPCs
+ * (`issue_sync_code`, `consume_sync_code`). Used to link a second device to an existing
  * family without sharing session tokens.
  */
 
 import { getSupabaseClient } from "../lib/supabaseClient.js";
 
 // ---------------------------------------------------------------------------
-// Constants
+// Constants (must match supabase/migrations/20261221000000_harden_sync_codes.sql)
 // ---------------------------------------------------------------------------
 
-const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // exclude I, O, 0, 1 (confusable)
-const CODE_LENGTH = 6;
-const EXPIRY_HOURS = 24;
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function generateRandomCode(): string {
-  let code = "";
-  for (let i = 0; i < CODE_LENGTH; i++) {
-    code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
-  }
-  return code;
-}
+export const SYNC_CODE_LENGTH = 8;
+export const SYNC_CODE_EXPIRY_MINUTES = 15;
 
 // ---------------------------------------------------------------------------
 // generateSyncCode
 // ---------------------------------------------------------------------------
 
 /**
- * Inserts a new sync code row for the given family and returns the 6-character
- * code string. The code expires after 24 hours.
+ * Asks the server to issue a new sync code for the given family and returns it.
  *
- * Throws if Supabase is not configured or if the insert fails.
+ * The `issue_sync_code` RPC (SECURITY DEFINER) checks that the caller belongs
+ * to the family, draws the code from a cryptographic RNG, sets a 15-minute
+ * expiry and cancels the family's previous unused code. Clients cannot write
+ * to `sync_codes` directly.
+ *
+ * Throws if Supabase is not configured or the RPC fails.
  */
 export async function generateSyncCode(familyId: string): Promise<string> {
   const client = getSupabaseClient();
   if (!client) throw new Error("Supabase is not configured");
 
-  const code = generateRandomCode();
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + EXPIRY_HOURS * 60 * 60 * 1000);
-
-  const { error } = await client.from("sync_codes").insert({
-    family_id: familyId,
-    code,
-    expires_at: expiresAt.toISOString(),
-    used: false,
+  const { data, error } = await client.rpc("issue_sync_code", {
+    p_family_id: familyId,
   });
 
   if (error) throw new Error(`Failed to generate sync code: ${error.message}`);
+  if (typeof data !== "string" || data.length !== SYNC_CODE_LENGTH) {
+    throw new Error("Failed to generate sync code: unexpected response");
+  }
 
-  return code;
+  return data;
 }
 
 // ---------------------------------------------------------------------------
@@ -72,7 +59,8 @@ export async function generateSyncCode(familyId: string): Promise<string> {
  * `family_members` for that family_id.
  *
  * Returns `null` if the code is invalid, expired, already used by someone
- * else, the caller isn't signed in, or Supabase is not configured.
+ * else, the caller has made too many failed attempts (5 per 10 minutes), the
+ * caller isn't signed in, or Supabase is not configured.
  */
 export async function consumeSyncCode(code: string): Promise<string | null> {
   const client = getSupabaseClient();

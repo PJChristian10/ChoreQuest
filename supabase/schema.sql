@@ -3,7 +3,8 @@
 -- Run this in: Supabase Dashboard → SQL Editor → New Query
 --
 -- This is the canonical fresh-install script. It folds in the
--- family_members migration (20260928000000_family_members.sql) so a new
+-- family_members migration (20260928000000_family_members.sql) and the
+-- sync-code hardening (20261221000000_harden_sync_codes.sql) so a new
 -- project doesn't need to run schema.sql followed by every migration by
 -- hand. An EXISTING project should instead run the migrations under
 -- supabase/migrations/ in order — re-running this file against a database
@@ -13,6 +14,11 @@
 -- ================================================================
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;  -- gen_random_bytes for sync codes
+
+-- Signed-out visitors (the `anon` role) get no access to anything created here.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES    FROM anon;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon;
 
 -- ── PLAYERS ──────────────────────────────────────────────────────
 CREATE TABLE players (
@@ -107,19 +113,21 @@ CREATE TABLE parent_config (
 );
 
 -- ── SYNC CODES (multi-device family join) ────────────────────────
--- Each code maps to a family_id (auth.uid of the originating device) and
--- expires after 24 hours. Consumed exclusively via consume_sync_code() below.
+-- Each code maps to a family_id and expires after 15 minutes. Issued only by
+-- issue_sync_code() and consumed only by consume_sync_code() (both below);
+-- clients have no direct access to this table.
 CREATE TABLE sync_codes (
   id          UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
   family_id   UUID        NOT NULL,
-  code        CHAR(6)     NOT NULL,
+  code        TEXT        NOT NULL CONSTRAINT sync_codes_code_format CHECK (code ~ '^[A-Z2-9]{8}$'),
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   expires_at  TIMESTAMPTZ NOT NULL,
   used        BOOLEAN     NOT NULL DEFAULT FALSE
 );
 
-CREATE INDEX idx_sync_codes_code      ON sync_codes(code);
+CREATE UNIQUE INDEX sync_codes_code_key   ON sync_codes(code);
 CREATE INDEX idx_sync_codes_family_id ON sync_codes(family_id);
+REVOKE ALL ON sync_codes FROM anon, authenticated;
 
 -- ── FAMILY MEMBERS (multi-device access grants) ──────────────────
 -- PK is (family_id, user_id): the natural key, makes duplicate memberships
@@ -137,7 +145,7 @@ CREATE INDEX idx_family_members_user_id ON family_members(user_id);
 
 -- ── UPDATED_AT TRIGGERS ──────────────────────────────────────────
 CREATE OR REPLACE FUNCTION set_updated_at()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
   NEW.updated_at = NOW();
   RETURN NEW;
@@ -191,16 +199,70 @@ AS $$
      );
 $$;
 
-REVOKE ALL ON FUNCTION is_family_member(UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION is_family_member(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION is_family_member(UUID) TO authenticated;
 -- service_role bypasses RLS entirely; anon is deliberately not granted.
 
--- ── ATOMIC SYNC-CODE REDEMPTION ───────────────────────────────────
--- Rejects: unauthenticated callers, malformed codes, nonexistent codes,
--- expired codes, and codes already consumed by someone else. The caller can
--- never choose the family_id -- it comes from the row. Returns the family_id,
--- or null for every failure mode.
-CREATE OR REPLACE FUNCTION consume_sync_code(p_code TEXT)
+-- ── SYNC-CODE ISSUE / REDEMPTION ─────────────────────────────────
+-- Only consume_sync_code() (SECURITY DEFINER) touches this table: RLS on,
+-- no policies, no grants.
+-- Failed redemption attempts (rate limit).
+CREATE TABLE IF NOT EXISTS public.sync_code_attempts (
+  user_id      UUID        NOT NULL,
+  attempted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_sync_code_attempts_user
+  ON public.sync_code_attempts(user_id, attempted_at);
+ALTER TABLE public.sync_code_attempts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.sync_code_attempts FROM anon, authenticated;
+
+-- Issues a fresh code for a family the caller belongs to. Any earlier unused
+-- code for that family is cancelled, so at most one is live at a time.
+CREATE OR REPLACE FUNCTION public.issue_sync_code(p_family_id UUID)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  -- 32 symbols, no I/O/0/1. 256 is a multiple of 32, so byte % 32 is unbiased.
+  v_alphabet CONSTANT TEXT := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_bytes    BYTEA;
+  v_code     TEXT;
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_family_member(p_family_id) THEN
+    RAISE EXCEPTION 'not a member of this family' USING ERRCODE = '42501';
+  END IF;
+
+  -- Housekeeping: old rows, and this family's previous unused codes.
+  DELETE FROM public.sync_codes
+   WHERE expires_at < now() - interval '1 day'
+      OR (family_id = p_family_id AND used = false);
+
+  LOOP
+    v_bytes := extensions.gen_random_bytes(8);
+    v_code  := '';
+    FOR i IN 0..7 LOOP
+      v_code := v_code || substr(v_alphabet, (get_byte(v_bytes, i) % 32) + 1, 1);
+    END LOOP;
+    BEGIN
+      INSERT INTO public.sync_codes (family_id, code, expires_at, used)
+      VALUES (p_family_id, v_code, now() + interval '15 minutes', false);
+      RETURN v_code;
+    EXCEPTION WHEN unique_violation THEN
+      -- astronomically unlikely; draw again
+    END;
+  END LOOP;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.issue_sync_code(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.issue_sync_code(UUID) TO authenticated;
+
+-- Rejects: unauthenticated callers, malformed codes, unknown/expired/used
+-- codes, and callers over the failed-attempt limit. The caller never chooses
+-- the family_id -- it comes from the row. Returns the family_id or null.
+CREATE OR REPLACE FUNCTION public.consume_sync_code(p_code TEXT)
 RETURNS UUID
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -214,48 +276,41 @@ BEGIN
   IF v_uid IS NULL THEN
     RETURN NULL;                       -- not signed in
   END IF;
-  IF v_code !~ '^[A-Z0-9]{6}$' THEN
-    RETURN NULL;                       -- malformed; never touches the table
+  IF v_code !~ '^[A-Z2-9]{8}$' THEN
+    RETURN NULL;                       -- malformed; can never match
   END IF;
 
-  -- Single atomic claim. The `used = false` predicate is in the OUTER where
-  -- clause on purpose: under READ COMMITTED a concurrent redeemer blocks on
-  -- the row lock, then re-evaluates this predicate against the updated tuple
-  -- (EvalPlanQual), sees used = true, and updates zero rows. That is what
-  -- kills the TOCTOU race -- no explicit SELECT ... FOR UPDATE is required.
-  -- The id subquery pins it to one row, since `code` is not unique.
+  -- 5 failures per user per 10 minutes. Anonymous sign-ups are themselves
+  -- rate-limited per IP by Supabase Auth, which bounds the total guess rate.
+  IF (SELECT count(*) FROM public.sync_code_attempts a
+       WHERE a.user_id = v_uid
+         AND a.attempted_at > now() - interval '10 minutes') >= 5 THEN
+    RETURN NULL;
+  END IF;
+
+  -- Single atomic claim. The `used = false` predicate in the OUTER where
+  -- clause makes a concurrent redeemer re-check after the row lock
+  -- (EvalPlanQual) and update zero rows, so two devices can't both win.
   UPDATE public.sync_codes sc
      SET used = true
-   WHERE sc.id = (
-           SELECT s.id
-             FROM public.sync_codes s
-            WHERE s.code = v_code
-              AND s.used = false
-              AND s.expires_at > now()
-            ORDER BY s.created_at DESC
-            LIMIT 1
-         )
+   WHERE sc.code = v_code
      AND sc.used = false
      AND sc.expires_at > now()
   RETURNING sc.family_id INTO v_family_id;
 
   IF v_family_id IS NULL THEN
-    -- Idempotency: a retry / double-tap after a successful first call lands
-    -- here. Only resolve the code if the caller is ALREADY a member of the
-    -- family it points at, so this leaks nothing about other families' codes.
-    SELECT sc.family_id
-      INTO v_family_id
+    -- Idempotency: a double-tap after a successful first call lands here.
+    -- Resolve only if the caller is ALREADY in that family (leaks nothing).
+    SELECT sc.family_id INTO v_family_id
       FROM public.sync_codes sc
      WHERE sc.code = v_code
-       AND (
-         sc.family_id = v_uid
-         OR EXISTS (
-           SELECT 1 FROM public.family_members fm
-            WHERE fm.family_id = sc.family_id AND fm.user_id = v_uid
-         )
-       )
-     ORDER BY sc.created_at DESC
-     LIMIT 1;
+       AND public.is_family_member(sc.family_id);
+
+    IF v_family_id IS NULL THEN
+      DELETE FROM public.sync_code_attempts
+       WHERE attempted_at < now() - interval '1 day';
+      INSERT INTO public.sync_code_attempts (user_id) VALUES (v_uid);
+    END IF;
     RETURN v_family_id;                -- null => invalid / expired / taken
   END IF;
 
@@ -267,8 +322,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION consume_sync_code(TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION consume_sync_code(TEXT) TO authenticated;
+REVOKE ALL ON FUNCTION public.consume_sync_code(TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.consume_sync_code(TEXT) TO authenticated;
 
 -- ── ROW-LEVEL SECURITY ───────────────────────────────────────────
 ALTER TABLE players            ENABLE ROW LEVEL SECURITY;
@@ -294,12 +349,9 @@ CREATE POLICY "family_member_access" ON reward_redemptions
 CREATE POLICY "family_member_access" ON parent_config
   FOR ALL TO authenticated USING (is_family_member(family_id)) WITH CHECK (is_family_member(family_id));
 
--- sync_codes: only the owning family may INSERT (generate) codes for itself
--- or a family it belongs to. SELECT/UPDATE are deliberately NOT exposed to
--- clients -- consume_sync_code() (SECURITY DEFINER) does that server-side, so
--- a client can never enumerate or forge-consume another family's code.
-CREATE POLICY "sync_codes_insert" ON sync_codes
-  FOR INSERT TO authenticated WITH CHECK (is_family_member(family_id));
+-- sync_codes / sync_code_attempts: no policies on purpose. Clients reach them
+-- only through issue_sync_code() and consume_sync_code() (SECURITY DEFINER),
+-- so a client can never enumerate, forge or extend another family's code.
 
 -- family_members: never subqueries itself (would recurse) -- these policies
 -- are plain auth.uid() comparisons, not routed through is_family_member().

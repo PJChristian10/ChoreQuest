@@ -40,7 +40,7 @@ src/
 │   ├── leaderboardService.ts
 │   ├── templateService.ts     # Instantiate quests/rewards from templates
 │   ├── authEmailService.ts    # Supabase Auth: Google OAuth, email OTP, sign-out
-│   └── syncCodeService.ts     # 6-char codes to link a second device to a family
+│   └── syncCodeService.ts     # 8-char server-issued codes (15 min) to link another device to a family
 ├── components/
 │   └── ComponentName/
 │       ├── ComponentName.tsx
@@ -65,7 +65,7 @@ src/
 
 supabase/
 ├── schema.sql                 # Full schema + RLS policies (all tables keyed by family_id)
-└── migrations/                # Incremental migrations (sync_codes, family_members)
+└── migrations/                # Incremental migrations (sync_codes, family_members, sync-code hardening)
 ```
 
 ---

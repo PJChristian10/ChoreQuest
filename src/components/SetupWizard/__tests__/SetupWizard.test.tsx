@@ -114,6 +114,21 @@ describe("SetupWizard", () => {
     expect(screen.getByRole("heading", { name: /Join Existing Family/i })).toBeInTheDocument();
   });
 
+  it("Join Family enables the Join button only once a full 8-character code is entered", () => {
+    renderWizard();
+    fireEvent.click(screen.getByRole("button", { name: /Join an existing family/i }));
+    const input = screen.getByPlaceholderText("XK4R2MP7");
+    const join = screen.getByRole("button", { name: /Join family/i });
+
+    fireEvent.change(input, { target: { value: "abc-d23" } });
+    expect(input).toHaveValue("ABCD23"); // uppercased, invalid characters stripped
+    expect(join).toBeDisabled();
+
+    fireEvent.change(input, { target: { value: "ABCD2345XYZ" } });
+    expect(input).toHaveValue("ABCD2345"); // capped at 8
+    expect(join).toBeEnabled();
+  });
+
   it("Join Family step's Back button returns to the welcome step", () => {
     renderWizard();
     fireEvent.click(screen.getByRole("button", { name: /Join an existing family/i }));
