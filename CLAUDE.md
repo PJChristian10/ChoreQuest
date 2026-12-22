@@ -49,7 +49,8 @@ src/
 │       └── __tests__/
 │           └── ComponentName.test.tsx
 ├── hooks/
-│   └── useInactivityTimer.ts  # 60s idle → return to kiosk
+│   ├── useInactivityTimer.ts  # 60s idle → return to kiosk
+│   └── useFamilyNow.ts        # current time, refreshed at Eastern midnight
 ├── utils/
 │   ├── avatarUtils.ts         # AVATAR_OPTIONS, AvatarKey, getAvatarEmoji
 │   ├── playerUtils.ts
@@ -140,10 +141,12 @@ A `Quest` has **no status field**. Progress lives on each child's `QuestClaim.st
                                     → denied  (child may claim again)
 ```
 - `findActiveClaim(claims, quest, playerId, now)` / `isClaimCurrent` in `questService.ts` decide what counts "this period":
-  - pending → always current
-  - `daily` → approved/denied claims count for the same **Eastern-time day**
+  - A claim belongs to the period of its `claimedAt` (when the child did the chore), whatever its status, never `resolvedAt`
+  - `daily` → counts for the same **Eastern-time day**, so every daily chore comes back at midnight, even if yesterday's claim is still pending (the parent can still approve it)
   - `weekly` → same **Sunday-based Eastern-time week**
   - `one-time` / `bonus` → forever (and the quest is deactivated on approval)
+- Approving credits the streak to `familyDay(claim.claimedAt)`; `updateStreak` ignores days older than `lastActivityDate`
+- `useFamilyNow()` (hooks/) re-renders the Quest Board at Eastern midnight; finished chores sort below unfinished ones
 - `claimQuest` rejects if the player's current claim is pending or approved; a denied claim can be re-claimed
 - `approveQuest` / `denyQuest` require `claim.status === "pending"`
 - `isActive: false` hides quest from children

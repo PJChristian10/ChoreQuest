@@ -254,3 +254,11 @@
   border: 1px solid rgba(138, 155, 181, 0.2);
   cursor: default;
 }
+
+/* "Back tomorrow" / "Back next week" under a finished repeating chore */
+.againNote {
+  margin: var(--space-1) 0 0;
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}

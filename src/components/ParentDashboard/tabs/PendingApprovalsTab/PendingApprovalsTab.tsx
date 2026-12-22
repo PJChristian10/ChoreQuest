@@ -2,6 +2,7 @@ import { useGameState, useGameDispatch } from "../../../../state/GameContext.js"
 import { isSessionActive } from "../../../../services/authService.js";
 import type { GameAction } from "../../../../state/types.js";
 import { getAvatarEmoji } from "../../../../utils/avatarUtils.js";
+import { familyDayLabel } from "../../../../utils/familyTime.js";
 import styles from "./PendingApprovalsTab.module.css";
 
 interface PendingApprovalsTabProps {
@@ -20,7 +21,10 @@ export function PendingApprovalsTab({ onSessionExpired }: PendingApprovalsTabPro
     dispatch(action);
   }
 
-  // Oldest first, so children who asked first are approved first.
+  const now = new Date();
+
+  // Oldest first, so children who asked first are approved first. Each shows
+  // the day the chore was done: approving yesterday's claim credits yesterday.
   const pendingItems = state.claims
     .filter((c) => c.status === "pending")
     .slice()
@@ -58,6 +62,9 @@ export function PendingApprovalsTab({ onSessionExpired }: PendingApprovalsTabPro
             </div>
 
             <span className={styles.questTitle}>{quest.title}</span>
+            <span className={styles.claimDay} data-testid="claim-day">
+              {familyDayLabel(claim.claimedAt, now)}
+            </span>
 
             <div className={styles.rewards}>
               <span className={styles.rewardBadge}>{quest.xpReward} XP</span>

@@ -51,7 +51,7 @@ describe("QuestBoard — integration tests", () => {
       ],
       claims: [
         // pending claim → shows "Awaiting Approval"
-        { ...makeClaim(), id: "claim-b", questId: "q2", playerId: "player-1", status: "pending" as const },
+        { ...makeClaim(), id: "claim-b", questId: "q2", playerId: "player-1", status: "pending" as const, claimedAt: new Date() },
         // approved claim → shows "Complete"
         { ...makeClaim(), id: "claim-c", questId: "q3", playerId: "player-1", status: "approved" as const, claimedAt: new Date(), resolvedAt: new Date() },
       ],
@@ -62,6 +62,42 @@ describe("QuestBoard — integration tests", () => {
     expect(screen.getByRole("button", { name: /claim quest/i })).toBeDefined();
     expect(screen.getByText("Awaiting Approval")).toBeDefined();
     expect(screen.getByText(/complete/i)).toBeDefined();
+  });
+
+  it("moves chores finished today below the ones still to do, but leaves waiting ones in place", () => {
+    const state = makeGameState({
+      players: [makePlayer({ id: "player-1" })],
+      quests: [
+        makeQuest({ id: "q1", title: "Quest A" }),
+        makeQuest({ id: "q2", title: "Quest B" }),
+        makeQuest({ id: "q3", title: "Quest C" }),
+      ],
+      claims: [
+        { ...makeClaim(), id: "done-a", questId: "q1", playerId: "player-1", status: "approved" as const, claimedAt: new Date(), resolvedAt: new Date() },
+        { ...makeClaim(), id: "wait-b", questId: "q2", playerId: "player-1", status: "pending" as const, claimedAt: new Date() },
+      ],
+    });
+
+    renderBoard("player-1", state);
+
+    const titles = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    expect(titles.indexOf("Quest A")).toBe(titles.length - 1);
+    expect(titles.indexOf("Quest B")).toBeLessThan(titles.indexOf("Quest A"));
+  });
+
+  it("brings back a daily chore that was finished yesterday", () => {
+    const yesterday = new Date(Date.now() - 86_400_000);
+    const state = makeGameState({
+      players: [makePlayer({ id: "player-1" })],
+      quests: [makeQuest({ id: "q1", title: "Quest A", recurrence: "daily" })],
+      claims: [
+        { ...makeClaim(), id: "y", questId: "q1", playerId: "player-1", status: "approved" as const, claimedAt: yesterday, resolvedAt: yesterday },
+      ],
+    });
+
+    renderBoard("player-1", state);
+
+    expect(screen.getByRole("button", { name: /claim quest: Quest A/i })).toBeDefined();
   });
 
   it("excludes isActive:false quests from the quest list", () => {

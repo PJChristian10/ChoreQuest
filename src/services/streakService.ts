@@ -39,6 +39,8 @@ export function daysBetween(a: string, b: string): number {
 // Streak rules (PRD §5.2.1):
 //   - No prior date        → streak resets to 1 (first ever activity)
 //   - Same day             → no change (already counted today)
+//   - Earlier than the last counted day (a late approval of an older claim)
+//                          → no change; streaks only move forward
 //   - Exactly +1 day       → streak increments
 //   - Gap of 2+ days       → streak resets to 1
 //   - longestStreak        → updated whenever streak exceeds it; never decreases
@@ -63,6 +65,15 @@ export function updateStreak(
   const gap = lastActivityDate !== undefined
     ? daysBetween(lastActivityDate, activityDate)
     : null;
+
+  // --- older than what's already counted: nothing changes ---
+  if (gap !== null && gap < 0) {
+    return {
+      player,
+      streakChanged: false,
+      isOnARoll: isOnARoll(streak),
+    };
+  }
 
   const newStreak: number =
     gap === null || gap > 1

@@ -45,6 +45,12 @@ const RECURRENCE_LABELS: Record<string, string> = {
   bonus:    "Bonus",
 };
 
+/** When a finished chore comes back, for repeating chores. */
+const AGAIN_LABELS: Record<string, string> = {
+  daily:  "Back tomorrow",
+  weekly: "Back next week",
+};
+
 function deriveStatus(claim: QuestClaim | null): CardStatus {
   if (!claim) return "available";
   switch (claim.status) {
@@ -187,6 +193,9 @@ export function QuestCard({
             >
               Complete ✓
             </div>
+          )}
+          {status === "approved" && AGAIN_LABELS[quest.recurrence] !== undefined && (
+            <p className={styles.againNote}>{AGAIN_LABELS[quest.recurrence]}</p>
           )}
           {status === "expired" && (
             <div className={`${styles.btn} ${styles.btnExpired}`}>

@@ -184,27 +184,41 @@ describe("claimQuest", () => {
 // ---------------------------------------------------------------------------
 
 describe("isClaimCurrent", () => {
-  it("pending claims are always current", () => {
+  it("daily: a pending claim from yesterday no longer blocks today's chore", () => {
+    const claim = makeClaim({ status: "pending", claimedAt: NOW });
+    const quest = makeQuest({ recurrence: "daily" });
+    expect(isClaimCurrent(claim, quest, LATER_SAME_DAY)).toBe(true);
+    expect(isClaimCurrent(claim, quest, NEXT_DAY)).toBe(false);
+  });
+
+  it("one-time: a pending claim stays current however old it is", () => {
     const claim = makeClaim({ status: "pending", claimedAt: new Date("2020-01-01T00:00:00Z") });
-    expect(isClaimCurrent(claim, makeQuest(), NOW)).toBe(true);
+    expect(isClaimCurrent(claim, makeQuest({ recurrence: "one-time" }), NOW)).toBe(true);
+  });
+
+  it("daily: a chore done one day and approved the next counts for the day it was done", () => {
+    const claim = makeClaim({ status: "approved", claimedAt: NOW, resolvedAt: NEXT_DAY });
+    const quest = makeQuest({ recurrence: "daily" });
+    expect(isClaimCurrent(claim, quest, LATER_SAME_DAY)).toBe(true);
+    expect(isClaimCurrent(claim, quest, NEXT_DAY)).toBe(false); // free to do again on the approval day
   });
 
   it("daily: approved claim is current only on the same Eastern day", () => {
-    const claim = makeClaim({ status: "approved", resolvedAt: NOW });
+    const claim = makeClaim({ status: "approved", claimedAt: NOW, resolvedAt: NOW });
     const quest = makeQuest({ recurrence: "daily" });
     expect(isClaimCurrent(claim, quest, LATER_SAME_DAY)).toBe(true);
     expect(isClaimCurrent(claim, quest, NEXT_DAY)).toBe(false);
   });
 
   it("weekly: approved claim is current until the next Sunday (Eastern)", () => {
-    const claim = makeClaim({ status: "approved", resolvedAt: NOW });
+    const claim = makeClaim({ status: "approved", claimedAt: NOW, resolvedAt: NOW });
     const quest = makeQuest({ recurrence: "weekly" });
     expect(isClaimCurrent(claim, quest, SATURDAY_NIGHT)).toBe(true);
     expect(isClaimCurrent(claim, quest, NEXT_SUNDAY)).toBe(false);
   });
 
-  it("falls back to claimedAt when resolvedAt is missing", () => {
-    const claim = makeClaim({ status: "denied", claimedAt: NOW, resolvedAt: null });
+  it("daily: a denied claim frees the chore again the next day", () => {
+    const claim = makeClaim({ status: "denied", claimedAt: NOW, resolvedAt: NOW });
     expect(isClaimCurrent(claim, makeQuest(), NEXT_DAY)).toBe(false);
   });
 
@@ -228,8 +242,16 @@ describe("findActiveClaim", () => {
   });
 
   it("returns null when the most recent claim is from an earlier period", () => {
-    const claims = [makeClaim({ status: "approved", resolvedAt: NOW })];
+    const claims = [makeClaim({ status: "approved", claimedAt: NOW, resolvedAt: NOW })];
     expect(findActiveClaim(claims, makeQuest(), "player-1", NEXT_DAY)).toBeNull();
+  });
+
+  it("lets a child claim today's chore while yesterday's is still awaiting approval", () => {
+    const yesterday = makeClaim({ id: "y", status: "pending", claimedAt: NOW });
+    const quest = makeQuest({ recurrence: "daily" });
+    expect(findActiveClaim([yesterday], quest, "player-1", NEXT_DAY)).toBeNull();
+    const { claim } = claimQuest(quest, makePlayer(), [yesterday], NEXT_DAY);
+    expect(claim.claimedAt).toBe(NEXT_DAY);
   });
 });
 

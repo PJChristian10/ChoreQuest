@@ -246,6 +246,20 @@ describe("APPROVE_QUEST", () => {
     expect(p?.lastActivityDate).toBe("2026-03-18");
   });
 
+  it("credits the streak to the day the chore was done, not the approval day", () => {
+    const state = makeState({
+      players: [makePlayer({ streak: 3, lastActivityDate: "2026-03-17" })],
+      quests: [makeQuest()],
+      // done Wed 03-18 evening (ET), approved Thu 03-19 morning
+      claims: [makeClaim({ claimedAt: new Date("2026-03-18T23:00:00Z") })],
+      parentSession: makeActiveSession(),
+    });
+    const later = new Date("2026-03-19T13:00:00Z");
+    const result = gameReducer(state, { type: "APPROVE_QUEST", claimId: "claim-1", now: later });
+    expect(result.players[0]?.streak).toBe(4);
+    expect(result.players[0]?.lastActivityDate).toBe("2026-03-18");
+  });
+
   it("marks claim approved with xpAwarded, coinsAwarded, resolvedAt snapshots", () => {
     const c = approve({ xpReward: 15, coinReward: 10 }).claims[0];
     expect(c?.status).toBe("approved");

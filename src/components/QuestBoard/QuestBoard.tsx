@@ -6,6 +6,7 @@ import { FilterSortBar } from "../FilterSortBar/FilterSortBar.js";
 import { PlayerHero } from "../PlayerHero/PlayerHero.js";
 import { PlayerSwitcher } from "../PlayerSwitcher/PlayerSwitcher.js";
 import { RewardShop } from "../RewardShop/RewardShop.js";
+import { useFamilyNow } from "../../hooks/useFamilyNow.js";
 import {
   DEFAULT_FILTER_SORT,
   applyFiltersAndSort,
@@ -30,6 +31,8 @@ export function QuestBoard({
   const [filterSortOptions, setFilterSortOptions] =
     useState<QuestFilterSortOptions>(DEFAULT_FILTER_SORT);
   const [showRewardShop, setShowRewardShop] = useState(false);
+  // Re-renders at midnight (US Eastern) so daily chores come back on their own.
+  const now = useFamilyNow();
 
   // No player selected — show player selection screen
   if (activePlayerId === null) {
@@ -60,7 +63,12 @@ export function QuestBoard({
   }
 
   const activeQuests = state.quests.filter((q) => q.isActive !== false);
-  const visibleQuests = applyFiltersAndSort(activeQuests, filterSortOptions);
+  // Chores already finished this period sink below the ones still to do
+  // (stable, so the chosen sort order holds within each group). Chores waiting
+  // for approval stay put, so a card doesn't jump away the moment it's tapped.
+  const visibleQuests = applyFiltersAndSort(activeQuests, filterSortOptions)
+    .map((quest) => ({ quest, activeClaim: findActiveClaim(state.claims, quest, activePlayerId, now) }))
+    .sort((a, b) => Number(a.activeClaim?.status === "approved") - Number(b.activeClaim?.status === "approved"));
   const availableCategories = getUniqueCategories(activeQuests);
 
   return (
@@ -85,8 +93,7 @@ export function QuestBoard({
 
       <div className={styles.questGrid}>
         <ul aria-label="Quest board" className={styles.questList}>
-          {visibleQuests.map((q) => {
-            const activeClaim = findActiveClaim(state.claims, q, activePlayerId, new Date());
+          {visibleQuests.map(({ quest: q, activeClaim }) => {
             return (
               <li key={q.id}>
                 <QuestCard

@@ -74,8 +74,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           weeklyCoins: player.weeklyCoins + quest.coinReward,
         };
 
-        // Streak days follow the family's local calendar (US Eastern)
-        const activityDate = familyDay(action.now);
+        // The streak day is the day the child did the chore (family-local,
+        // US Eastern), not the day the parent approved it.
+        const activityDate = familyDay(claim.claimedAt);
         const { player: finalPlayer } = updateStreak(playerWithWeeklyCoins, activityDate);
 
         return {

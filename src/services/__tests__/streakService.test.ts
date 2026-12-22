@@ -310,3 +310,12 @@ describe("updateStreak — date boundary edge cases", () => {
     expect(result.player.streak).toBe(1);
   });
 });
+
+describe("updateStreak — late approval of an older day", () => {
+  it("leaves the streak alone when the activity is before the last counted day", () => {
+    const player = makePlayer({ streak: 4, longestStreak: 6, lastActivityDate: "2026-03-18" });
+    const result = updateStreak(player, "2026-03-16");
+    expect(result.streakChanged).toBe(false);
+    expect(result.player).toBe(player);
+  });
+});

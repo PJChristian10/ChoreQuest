@@ -45,6 +45,19 @@ function makePendingState() {
 }
 
 describe("PendingApprovalsTab", () => {
+  it("shows the day each chore was done", () => {
+    const state = makePendingState();
+    const claims = [
+      makeClaim({ id: "c-today", questId: "q1", playerId: "p1", claimedAt: new Date() }),
+      makeClaim({ id: "c-old", questId: "q1", playerId: "p1", claimedAt: new Date(Date.now() - 3 * 86_400_000) }),
+    ];
+    renderPendingApprovalsTab({ ...state, claims });
+    const labels = screen.getAllByTestId("claim-day").map((el) => el.textContent);
+    expect(labels).toHaveLength(2);
+    expect(labels[0]).not.toBe("Today"); // oldest first
+    expect(labels[1]).toBe("Today");
+  });
+
   it("renders empty state when no pending approvals", () => {
     renderPendingApprovalsTab(makeGameState({ parentSession: makeActiveSession() }));
     expect(screen.getByTestId("empty-approvals")).toBeInTheDocument();

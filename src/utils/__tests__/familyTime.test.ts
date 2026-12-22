@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { familyDay, familyWeekStart, FAMILY_TIME_ZONE } from "../familyTime.js";
+import { familyDay, familyDayLabel, familyWeekStart, FAMILY_TIME_ZONE } from "../familyTime.js";
 
 describe("FAMILY_TIME_ZONE", () => {
   it("is US Eastern", () => {
@@ -45,5 +45,22 @@ describe("familyWeekStart", () => {
 
   it("crosses month and year boundaries", () => {
     expect(familyWeekStart(new Date("2026-01-01T15:00:00Z"))).toBe("2025-12-28");
+  });
+});
+
+describe("familyDayLabel", () => {
+  const now = new Date("2026-03-19T14:00:00Z"); // Thu 10:00 ET
+
+  it("says Today for the same Eastern day, even when UTC has moved on", () => {
+    expect(familyDayLabel(new Date("2026-03-20T02:00:00Z"), new Date("2026-03-20T03:00:00Z"))).toBe("Today");
+    expect(familyDayLabel(now, now)).toBe("Today");
+  });
+
+  it("says Yesterday for the previous Eastern day", () => {
+    expect(familyDayLabel(new Date("2026-03-18T23:00:00Z"), now)).toBe("Yesterday");
+  });
+
+  it("gives a short date for anything older", () => {
+    expect(familyDayLabel(new Date("2026-03-16T15:00:00Z"), now)).toBe("Mon, Mar 16");
   });
 });

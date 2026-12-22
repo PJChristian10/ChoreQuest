@@ -29,3 +29,24 @@ export function familyWeekStart(date: Date): string {
   d.setUTCDate(d.getUTCDate() - d.getUTCDay());
   return d.toISOString().slice(0, 10);
 }
+
+const shortDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: FAMILY_TIME_ZONE,
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+
+/**
+ * A friendly family-local day label for `date` as seen at `now`:
+ * "Today", "Yesterday", or e.g. "Mon, Dec 21".
+ */
+export function familyDayLabel(date: Date, now: Date): string {
+  const day = familyDay(date);
+  const today = familyDay(now);
+  if (day === today) return "Today";
+  const yesterday = new Date(`${today}T00:00:00Z`);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  if (day === yesterday.toISOString().slice(0, 10)) return "Yesterday";
+  return shortDate.format(date);
+}

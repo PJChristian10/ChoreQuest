@@ -174,3 +174,23 @@ describe("QuestCard denied status", () => {
     expect(screen.getByRole("button", { name: /re-claim quest/i })).toBeTruthy();
   });
 });
+
+describe("QuestCard — when a finished chore comes back", () => {
+  it("tells the child a finished daily chore is back tomorrow", () => {
+    render(<QuestCard player={PLAYER} quest={BASE_QUEST} activeClaim={approvedClaim} />);
+    expect(screen.getByText("Back tomorrow")).toBeInTheDocument();
+  });
+
+  it("tells the child a finished weekly chore is back next week", () => {
+    render(<QuestCard player={PLAYER} quest={{ ...BASE_QUEST, recurrence: "weekly" }} activeClaim={approvedClaim} />);
+    expect(screen.getByText("Back next week")).toBeInTheDocument();
+  });
+
+  it("shows no comeback note for one-time chores or unfinished chores", () => {
+    render(<QuestCard player={PLAYER} quest={{ ...BASE_QUEST, recurrence: "one-time" }} activeClaim={approvedClaim} />);
+    expect(screen.queryByText(/^Back /)).toBeNull();
+    cleanup();
+    render(<QuestCard player={PLAYER} quest={BASE_QUEST} activeClaim={pendingClaim} />);
+    expect(screen.queryByText(/^Back /)).toBeNull();
+  });
+});

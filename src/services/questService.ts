@@ -76,21 +76,22 @@ function generateId(): string {
 // ---------------------------------------------------------------------------
 
 /**
- * Whether `claim` still counts for `quest` at `now`:
- * - pending claims always count (waiting on a parent)
- * - daily quests: approved/denied claims count on the same family-local day
- * - weekly quests: approved/denied claims count in the same Sunday-based local week
+ * Whether `claim` still counts for `quest` at `now`. A claim belongs to the
+ * period in which the child did the chore (`claimedAt`), not the period in
+ * which a parent got round to approving it:
+ * - daily quests: claims count on the same family-local day, so every chore
+ *   comes back at midnight, even one still waiting for approval (the parent
+ *   can still approve yesterday's claim, and it's credited to yesterday)
+ * - weekly quests: claims count in the same Sunday-based family-local week
+ * - one-time / bonus quests: claims count forever
  * (family-local = FAMILY_TIME_ZONE, US Eastern)
- * - one-time / bonus quests: approved/denied claims count forever
  */
 export function isClaimCurrent(claim: QuestClaim, quest: Quest, now: Date): boolean {
-  if (claim.status === "pending") return true;
-  const at = claim.resolvedAt ?? claim.claimedAt;
   switch (quest.recurrence) {
     case "daily":
-      return familyDay(at) === familyDay(now);
+      return familyDay(claim.claimedAt) === familyDay(now);
     case "weekly":
-      return familyWeekStart(at) === familyWeekStart(now);
+      return familyWeekStart(claim.claimedAt) === familyWeekStart(now);
     default:
       return true;
   }
