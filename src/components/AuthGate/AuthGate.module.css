@@ -81,3 +81,96 @@
   height: 24px;
   flex-shrink: 0;
 }
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid rgba(138, 155, 181, 0.35);
+}
+
+.joinButton {
+  width: 100%;
+  min-height: var(--touch-min);
+  background: transparent;
+  border: 2px solid var(--color-gold);
+  color: var(--color-gold);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.joinButton:hover:not(:disabled) {
+  background: rgba(240, 192, 64, 0.1);
+}
+
+.joinButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.joinHint {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+  line-height: 1.4;
+}
+
+.joinHint strong {
+  color: var(--color-text);
+}
+
+/* ── Phones held sideways: the two ways in sit side by side ──────────────── */
+@media (max-height: 500px) {
+  .screen {
+    min-height: 0;
+    padding: var(--space-2);
+  }
+
+  .card {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-areas:
+      "heading heading heading"
+      "sub     or      hint"
+      "google  or      join"
+      "error   error   error";
+    align-items: center;
+    column-gap: var(--space-4);
+    row-gap: var(--space-3);
+    max-width: 720px;
+    padding: var(--space-5) var(--space-6);
+  }
+
+  .heading { grid-area: heading; font-size: var(--text-xl); }
+  .subheading { grid-area: sub; align-self: end; }
+  .googleButton { grid-area: google; }
+  .errorMessage { grid-area: error; }
+  .joinButton { grid-area: join; }
+  .joinHint { grid-area: hint; align-self: end; }
+
+  .divider {
+    grid-area: or;
+    width: auto;
+    flex-direction: column;
+    align-self: stretch;
+    justify-content: center;
+  }
+
+  .divider::before,
+  .divider::after {
+    border-top: none;
+    border-left: 1px solid rgba(138, 155, 181, 0.35);
+    width: 0;
+  }
+}

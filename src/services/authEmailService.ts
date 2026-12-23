@@ -58,6 +58,24 @@ export async function signInWithGoogle(): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// signInAnonymously
+// ---------------------------------------------------------------------------
+
+/**
+ * Signs this device in without any account, so it can join an existing
+ * family with a sync code (a kid's tablet or the kiosk). The device only
+ * ever sees the family it joins: RLS checks its family_members row.
+ * Throws if Supabase is not configured or the request fails.
+ */
+export async function signInAnonymously(): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Supabase is not configured");
+
+  const { error } = await client.auth.signInAnonymously();
+  if (error) throw new Error(`Could not connect this device: ${error.message}`);
+}
+
+// ---------------------------------------------------------------------------
 // sendOtp
 // ---------------------------------------------------------------------------
 

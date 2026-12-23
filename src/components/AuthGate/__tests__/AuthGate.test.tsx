@@ -8,11 +8,13 @@ import { AuthGate } from "../AuthGate.js";
 
 vi.mock("../../../services/authEmailService.js", () => ({
   signInWithGoogle: vi.fn(),
+  signInAnonymously: vi.fn(),
 }));
 
-import { signInWithGoogle } from "../../../services/authEmailService.js";
+import { signInWithGoogle, signInAnonymously } from "../../../services/authEmailService.js";
 
 const mockSignInWithGoogle = vi.mocked(signInWithGoogle);
+const mockSignInAnonymously = vi.mocked(signInAnonymously);
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -99,5 +101,46 @@ describe("AuthGate", () => {
     fireEvent.click(screen.getByRole("button", { name: /sign in with google/i }));
     await waitFor(() => screen.getByRole("alert"));
     expect(screen.getByRole("button", { name: /sign in with google/i })).toBeEnabled();
+  });
+
+  // -------------------------------------------------------------------------
+  // Join with a sync code (kid's tablet / kiosk)
+  // -------------------------------------------------------------------------
+
+  it("offers joining with a sync code only when the wizard asks for it", () => {
+    renderAuthGate();
+    expect(screen.queryByRole("button", { name: /join a family with a sync code/i })).toBeNull();
+  });
+
+  it("switches to the join step, then signs the device in anonymously", async () => {
+    mockSignInAnonymously.mockResolvedValue(undefined);
+    const onJoinWithCode = vi.fn();
+    render(<AuthGate onAuthenticated={vi.fn()} onJoinWithCode={onJoinWithCode} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /join a family with a sync code/i }));
+
+    expect(onJoinWithCode).toHaveBeenCalledOnce();
+    await waitFor(() => expect(mockSignInAnonymously).toHaveBeenCalledOnce());
+    expect(screen.getByRole("button", { name: /connecting/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /sign in with google/i })).toBeDisabled();
+  });
+
+  it("shows the error and re-enables both buttons if connecting fails", async () => {
+    mockSignInAnonymously.mockRejectedValue(new Error("Could not connect this device: offline"));
+    render(<AuthGate onAuthenticated={vi.fn()} onJoinWithCode={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /join a family with a sync code/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("offline");
+    expect(screen.getByRole("button", { name: /join a family with a sync code/i })).toBeEnabled();
+  });
+
+  it("falls back to a generic message for a non-Error failure", async () => {
+    mockSignInAnonymously.mockRejectedValue("nope");
+    render(<AuthGate onAuthenticated={vi.fn()} onJoinWithCode={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /join a family with a sync code/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not connect this device");
   });
 });

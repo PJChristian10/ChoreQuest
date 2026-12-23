@@ -409,7 +409,7 @@ function JoinFamilyStep({ onBack }: JoinFamilyStepProps) {
 
       if (!familyId) {
         setErrorMsg(
-          `That code didn't work. It may be mistyped or expired (codes last ${SYNC_CODE_EXPIRY_MINUTES} minutes), or there have been too many wrong tries; wait 10 minutes. Generate a fresh one on the original device: Parent Dashboard → System tab → Generate Sync Code.`
+          `That code didn't work. It may be mistyped or expired (codes last ${SYNC_CODE_EXPIRY_MINUTES} minutes), or there have been too many wrong tries; wait 10 minutes. Get a fresh one on a signed-in device: Parent → Settings → Generate Sync Code.`
         );
         setStatus("error");
         return;
@@ -433,7 +433,7 @@ function JoinFamilyStep({ onBack }: JoinFamilyStepProps) {
       </h2>
       <p className={styles.stepSubheading}>
         On the original device open{" "}
-        <strong>Parent Dashboard → System → Generate Sync Code</strong>, then
+        <strong>Parent → Settings → Generate Sync Code</strong>, then
         enter the {SYNC_CODE_LENGTH}-character code below.
       </p>
 
@@ -576,7 +576,7 @@ export function SetupWizard({ onComplete, onParentPortal }: SetupWizardProps): R
   if (authStatus === "unauthenticated") {
     return (
       <div className={styles.wizard}>
-        <AuthGate onAuthenticated={() => {}} />
+        <AuthGate onAuthenticated={() => {}} onJoinWithCode={() => setStep("join")} />
       </div>
     );
   }

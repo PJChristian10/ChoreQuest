@@ -367,3 +367,17 @@
   color: var(--color-muted);
   line-height: 1.4;
 }
+
+/* ── Phones held sideways: tighter cards so the main button stays in view ── */
+@media (max-height: 500px) {
+  .wizard {
+    padding: var(--space-2);
+  }
+
+  .step {
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-6);
+    max-height: calc(100dvh - var(--space-4));
+    max-width: 560px;
+  }
+}

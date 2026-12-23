@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { signInWithGoogle } from "../../services/authEmailService.js";
+import { signInWithGoogle, signInAnonymously } from "../../services/authEmailService.js";
 import styles from "./AuthGate.module.css";
 
 // ---------------------------------------------------------------------------
@@ -10,14 +10,16 @@ interface AuthGateProps {
   /** No-op for Google OAuth — onAuthStateChange drives the flow. Kept for API
    *  compatibility with SetupWizard. */
   readonly onAuthenticated: () => void;
+  /** Called just before this device signs in anonymously to join a family by code. */
+  readonly onJoinWithCode?: () => void;
 }
 
 // ---------------------------------------------------------------------------
 // AuthGate
 // ---------------------------------------------------------------------------
 
-export function AuthGate({ onAuthenticated: _ }: AuthGateProps): React.JSX.Element {
-  const [status, setStatus] = useState<"idle" | "redirecting" | "error">("idle");
+export function AuthGate({ onAuthenticated: _, onJoinWithCode }: AuthGateProps): React.JSX.Element {
+  const [status, setStatus] = useState<"idle" | "redirecting" | "joining" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleGoogleSignIn = useCallback(async () => {
@@ -34,12 +36,31 @@ export function AuthGate({ onAuthenticated: _ }: AuthGateProps): React.JSX.Eleme
     }
   }, []);
 
+  // A kid's tablet or the kiosk joins with a code from a parent's device, so
+  // nobody's Google account has to be signed in on it.
+  const handleJoinWithCode = useCallback(async () => {
+    setStatus("joining");
+    setErrorMessage(null);
+    onJoinWithCode?.();
+    try {
+      await signInAnonymously();
+      // onAuthStateChange lifts this gate; the wizard is already on the join step.
+    } catch (err) {
+      setStatus("error");
+      setErrorMessage(
+        err instanceof Error ? err.message : "Could not connect this device. Please try again."
+      );
+    }
+  }, [onJoinWithCode]);
+
+  const busy = status === "redirecting" || status === "joining";
+
   return (
     <div className={styles.screen} role="main">
       <div className={styles.card}>
         <h1 className={styles.heading}>Welcome to ChoreQuest</h1>
         <p className={styles.subheading}>
-          Sign in with your Google account to set up or restore your family.
+          Parents: sign in with your Google account to set up or restore your family.
         </p>
 
         {errorMessage && (
@@ -51,13 +72,33 @@ export function AuthGate({ onAuthenticated: _ }: AuthGateProps): React.JSX.Eleme
         <button
           className={styles.googleButton}
           onClick={handleGoogleSignIn}
-          disabled={status === "redirecting"}
+          disabled={busy}
           aria-busy={status === "redirecting"}
           aria-label={status === "redirecting" ? "Redirecting…" : "Sign in with Google"}
         >
           <GoogleIcon />
           {status === "redirecting" ? "Redirecting…" : "Sign in with Google"}
         </button>
+
+        {onJoinWithCode !== undefined && (
+          <>
+            <div className={styles.divider} aria-hidden="true">
+              <span>or</span>
+            </div>
+            <button
+              className={styles.joinButton}
+              onClick={handleJoinWithCode}
+              disabled={busy}
+              aria-busy={status === "joining"}
+            >
+              {status === "joining" ? "Connecting…" : "Join a family with a sync code"}
+            </button>
+            <p className={styles.joinHint}>
+              For a kid&apos;s tablet or the kiosk. No account needed: get a code from{" "}
+              <strong>Parent → Settings</strong> on a signed-in device.
+            </p>
+          </>
+        )}
       </div>
     </div>
   );

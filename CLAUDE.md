@@ -100,7 +100,7 @@ interface GameState {
 - **Auth → family:** `onAuthStateChange` in `GameProvider` sets `familyId` = the signed-in user's `auth.uid()`, unless a device joined another family via sync code (`loadFamilyId()` override).
 - **Initial load:** `loadFromSupabase(familyId)`. Remote data wins (dispatched as `LOAD_STATE`). If the family is empty and local data exists, `pushMigration` uploads it once.
 - **Realtime:** `subscribeToFamily` reloads remote state on changes from other devices. Remote `LOAD_STATE` is never echoed back.
-- **Auth status:** `useAuthStatus()` → `"loading" | "authenticated" | "anonymous" | "unauthenticated"`. `AuthGate` is the first step of `SetupWizard` when there is no local data.
+- **Auth status:** `useAuthStatus()` → `"loading" | "authenticated" | "anonymous" | "unauthenticated"`. `AuthGate` is the first step of `SetupWizard` when there is no local data. It offers Google sign-in for parents and **Join a family with a sync code** for kids' devices and the kiosk: that signs the device in anonymously (`signInAnonymously`) and opens the join step, so no one's Google account has to be signed in on a child's device.
 - Only `lib/supabaseClient.ts`, `state/syncService.ts` and `services/authEmailService.ts` import `@supabase/supabase-js`. Everything else goes through `getSupabaseClient()` or those services.
 - Every table has a `family_id` column and RLS policies in `supabase/schema.sql`. Add new tables the same way.
 
@@ -185,7 +185,7 @@ Domain services (`auth`, `quest`, `reward`, `streak`, `leaderboard`, `template`)
 | `leaderboardService` | `rankPlayers(players, claims, now)`, `weeklyCoinsByPlayer(claims, now)` |
 | `templateService` | `getQuestTemplates`, `getRewardTemplates`, `instantiateSelectedQuests`, `instantiateSelectedRewards` |
 | `collectionService` | `collectionStats(player, claims, redemptions)`, `playerCollection`, `showcaseCollectible`, `collectibleGoalText` |
-| `authEmailService` | `signInWithGoogle`, `sendOtp`, `verifyOtp`, `getSessionUser`, `linkEmailToAnonymous`, `signOut` (async, Supabase) |
+| `authEmailService` | `signInWithGoogle`, `signInAnonymously`, `sendOtp`, `verifyOtp`, `getSessionUser`, `linkEmailToAnonymous`, `signOut` (async, Supabase) |
 | `syncCodeService` | `generateSyncCode`, `consumeSyncCode` (async, Supabase) |
 
 Services throw descriptive `Error` objects on invalid input. The reducer catches all service throws silently and returns `state` unchanged.

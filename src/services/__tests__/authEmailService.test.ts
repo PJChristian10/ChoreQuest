@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   signInWithGoogle,
+  signInAnonymously,
   sendOtp,
   verifyOtp,
   getSessionUser,
@@ -27,6 +28,7 @@ const mockGetSupabaseClient = vi.mocked(getSupabaseClient);
 function makeMockAuth(overrides: Record<string, unknown> = {}) {
   return {
     signInWithOAuth: vi.fn().mockResolvedValue({ error: null }),
+    signInAnonymously: vi.fn().mockResolvedValue({ error: null }),
     signInWithOtp: vi.fn().mockResolvedValue({ error: null }),
     verifyOtp: vi.fn().mockResolvedValue({
       data: { user: null, session: null },
@@ -483,5 +485,34 @@ describe("signOut", () => {
     mockGetSupabaseClient.mockReturnValue(null);
 
     await expect(signOut()).rejects.toThrow("Supabase is not configured");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// signInAnonymously
+// ---------------------------------------------------------------------------
+
+describe("signInAnonymously", () => {
+  it("signs the device in without an account", async () => {
+    const fn = vi.fn().mockResolvedValue({ error: null });
+    mockGetSupabaseClient.mockReturnValue(
+      { auth: makeMockAuth({ signInAnonymously: fn }) } as unknown as ReturnType<typeof getSupabaseClient>
+    );
+
+    await expect(signInAnonymously()).resolves.toBeUndefined();
+    expect(fn).toHaveBeenCalledOnce();
+  });
+
+  it("throws a readable error when Supabase refuses", async () => {
+    mockGetSupabaseClient.mockReturnValue(
+      { auth: makeMockAuth({ signInAnonymously: vi.fn().mockResolvedValue({ error: { message: "disabled" } }) }) } as unknown as ReturnType<typeof getSupabaseClient>
+    );
+
+    await expect(signInAnonymously()).rejects.toThrow("Could not connect this device: disabled");
+  });
+
+  it("throws when Supabase is not configured", async () => {
+    mockGetSupabaseClient.mockReturnValue(null);
+    await expect(signInAnonymously()).rejects.toThrow("Supabase is not configured");
   });
 });
